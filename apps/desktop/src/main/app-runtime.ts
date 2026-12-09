@@ -1,0 +1,254 @@
+import { AppError, type AuthSession, type LicenseStatus, type SyncStatus } from '@grocerypos/shared';
+import { closeDatabase, openDatabase, type SqliteDb } from './db/connection.js';
+import { checkIntegrity, rebuildBalanceCaches, rebuildStockCache } from './db/integrity.js';
+import { appPaths, ensureAppDirs, resolveDataDir, type AppPaths } from './runtime/paths.js';
+import { createLogger, type Logger } from './runtime/logger.js';
+import { ensureDeviceId, getMeta, META_KEYS, setMeta } from './services/meta.service.js';
+import { readSettings } from './services/settings.service.js';
+import { readStore } from './services/store.service.js';
+import { currentLicense } from './services/license.service.js';
+import { outboxCounts } from './services/outbox.service.js';
+import { AUDIT_ACTIONS, writeAudit } from './services/audit.service.js';
+import { computeMachineId } from './security/machine-id.js';
+import type { AppContext } from './services/context.js';
+import type { EventName, EventPayloads } from '../preload/api.js';
+
+/**
+ * Things only Electron can do, behind an interface.
+ *
+ * Keeping this seam means every IPC handler can be unit-tested in plain Node
+ * with a stub, and `src/main/index.ts` stays the only file that imports
+ * `electron`.
+ */
+export interface PlatformAdapter {
+  /** Opens a folder in the OS file manager. */
+  openPath: (path: string) => Promise<boolean>;
+  /** Pushes a one-way event to the renderer. */
+  emit: <E extends EventName>(event: E, payload: EventPayloads[E]) => void;
+}
+
+/** A platform adapter that does nothing — for tests and headless tools. */
+export function nullPlatform(): PlatformAdapter {
+  return {
+    openPath: async () => false,
+    emit: () => {},
+  };
+}
+
+/**
+ * The live application: one database, one logged-in session, one store.
+ *
+ * The session is held HERE, in the main process, and never travels to the
+ * renderer as a token. The UI asks "who am I?" and gets a copy; it cannot
+ * forge one, because every privileged handler reads this object, not the
+ * request.
+ */
+export class AppRuntime {
+  readonly paths: AppPaths;
+  readonly log: Logger;
+  readonly db: SqliteDb;
+  readonly machineId: string;
+  readonly appVersion: string;
+  readonly platform: PlatformAdapter;
+  readonly ctx: AppContext;
+  readonly startupIntegrityOk: boolean;
+
+  private session: AuthSession | null = null;
+
+  private constructor(init: {
+    paths: AppPaths;
+    log: Logger;
+    db: SqliteDb;
+    machineId: string;
+    appVersion: string;
+    platform: PlatformAdapter;
+    ctx: AppContext;
+    startupIntegrityOk: boolean;
+  }) {
+    this.paths = init.paths;
+    this.log = init.log;
+    this.db = init.db;
+    this.machineId = init.machineId;
+    this.appVersion = init.appVersion;
+    this.platform = init.platform;
+    this.ctx = init.ctx;
+    this.startupIntegrityOk = init.startupIntegrityOk;
+  }
+
+  /**
+   * Boots the app: directories, database, migrations, integrity check,
+   * device id, machine id, store.
+   *
+   * The integrity check runs BEFORE the window opens, and a cache mismatch is
+   * repaired from the ledger on the spot — the shop should never be asked to
+   * understand the difference between a ledger and a cache.
+   */
+  static start(options: {
+    appVersion: string;
+    platform?: PlatformAdapter;
+    dataDir?: string;
+    /** Skip the full integrity check (dev loop). */
+    quickStart?: boolean;
+  }): AppRuntime {
+    const paths = ensureAppDirs(appPaths(options.dataDir ?? resolveDataDir()));
+    const log = createLogger({ dir: paths.logsDir, name: 'app' }).child('runtime');
+
+    log.info('starting', { version: options.appVersion, dataDir: paths.dataDir });
+
+    const { db, migration } = openDatabase({ file: paths.dbFile });
+    if (migration.applied.length > 0) {
+      log.info('migrations applied', { from: migration.from, to: migration.to, count: migration.applied.length });
+    }
+
+    const now = new Date().toISOString();
+    const deviceId = ensureDeviceId(db, now);
+    const machineId = computeMachineId();
+    setMeta(db, META_KEYS.machineId, machineId, now);
+    setMeta(db, META_KEYS.lastVersion, options.appVersion, now);
+    if (getMeta(db, META_KEYS.installedVersion) === null) {
+      setMeta(db, META_KEYS.installedVersion, options.appVersion, now);
+    }
+
+    const store = readStore(db);
+
+    const ctx: AppContext = {
+      db,
+      paths,
+      log: log.child('ctx'),
+      deviceId,
+      storeId: store?.id ?? null,
+      now: () => new Date().toISOString(),
+      appVersion: options.appVersion,
+    };
+
+    // Integrity: quick on every launch, full when the last shutdown was dirty.
+    const lastClean = getMeta(db, META_KEYS.lastCleanShutdownAt);
+    const dirty = lastClean === null;
+    const report = checkIntegrity(db, { quick: options.quickStart === true && !dirty });
+    if (!report.ok) {
+      log.warn('integrity problems found at startup', {
+        problems: report.problems.length,
+        stockMismatches: report.stockMismatches.length,
+        balanceMismatches: report.balanceMismatches.length,
+      });
+      if (report.problems.length === 0) {
+        // Only the derived caches are wrong: rebuild them from the ledgers.
+        const stock = rebuildStockCache(db);
+        const balances = rebuildBalanceCaches(db);
+        log.info('derived caches rebuilt', { stock, ...balances });
+        if (store !== null) {
+          writeAudit(ctx, {
+            action: AUDIT_ACTIONS.databaseRepaired,
+            metadata: { stockRows: stock, ...balances, trigger: 'startup' },
+          });
+        }
+      } else if (store !== null) {
+        writeAudit(ctx, {
+          action: AUDIT_ACTIONS.integrityProblem,
+          metadata: { problems: report.problems.slice(0, 10) },
+        });
+      }
+    }
+    setMeta(db, META_KEYS.lastIntegrityCheckAt, now, now);
+    // Mark the session dirty until a clean shutdown clears it.
+    setMeta(db, META_KEYS.lastCleanShutdownAt, '', now);
+
+    return new AppRuntime({
+      paths,
+      log,
+      db,
+      machineId,
+      appVersion: options.appVersion,
+      platform: options.platform ?? nullPlatform(),
+      ctx,
+      startupIntegrityOk: report.problems.length === 0,
+    });
+  }
+
+  /** The current till session, or `null`. */
+  currentSession(): AuthSession | null {
+    return this.session;
+  }
+
+  /** Replaces the session and tells the renderer. */
+  setSession(session: AuthSession | null): void {
+    this.session = session;
+    this.platform.emit('session:changed', session);
+  }
+
+  /** Throws unless the first-run wizard has been completed. */
+  requireStore(): string {
+    if (this.ctx.storeId === null) {
+      throw new AppError('VALIDATION', 'first run is not complete', { messageKey: 'errors.first_run_required' });
+    }
+    return this.ctx.storeId;
+  }
+
+  licenseStatus(): LicenseStatus {
+    return currentLicense(this.db, this.machineId);
+  }
+
+  syncStatus(): SyncStatus {
+    const counts = outboxCounts(this.db);
+    const lastSync = getMeta(this.db, 'sync.last_at');
+    return {
+      // Phase 2 turns this on once a device is enrolled and the licence allows it.
+      enabled: false,
+      lastSyncAt: lastSync,
+      pendingCount: counts.pending,
+      failedCount: counts.failed,
+      lastError: null,
+      syncing: false,
+    };
+  }
+
+  /** Flushes and closes everything. Records a CLEAN shutdown marker. */
+  shutdown(): void {
+    try {
+      const now = new Date().toISOString();
+      setMeta(this.db, META_KEYS.lastCleanShutdownAt, now, now);
+    } catch (error) {
+      this.log.warn('could not record clean shutdown', { error: String(error) });
+    }
+    try {
+      closeDatabase(this.db);
+    } catch (error) {
+      this.log.error('error closing database', { error: String(error) });
+    }
+    this.log.info('stopped');
+  }
+
+  /** Everything the renderer needs on start-up, in one round trip. */
+  bootstrap(): {
+    appVersion: string;
+    deviceId: string;
+    store: ReturnType<typeof readStore>;
+    settings: ReturnType<typeof readSettings>;
+    license: LicenseStatus;
+    userCount: number;
+    dbPath: string;
+    dataDir: string;
+  } {
+    const store = readStore(this.db);
+    this.ctx.storeId = store?.id ?? null;
+    const userCount =
+      store === null
+        ? 0
+        : this.db
+            .prepare<[string], { c: number }>(
+              'SELECT COUNT(*) AS c FROM users WHERE store_id = ? AND active = 1 AND deleted_at IS NULL',
+            )
+            .get(store.id)?.c ?? 0;
+
+    return {
+      appVersion: this.appVersion,
+      deviceId: this.ctx.deviceId,
+      store,
+      settings: readSettings(this.db),
+      license: this.licenseStatus(),
+      userCount,
+      dbPath: this.paths.dbFile,
+      dataDir: this.paths.dataDir,
+    };
+  }
+}

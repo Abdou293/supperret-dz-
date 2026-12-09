@@ -1,0 +1,39 @@
+{
+  "name": "grocerypos-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "GroceryPOS DZ — offline-first grocery store management system for Algerian shops",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22.0.0",
+    "npm": ">=10.0.0"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/desktop",
+    "apps/owner-pwa",
+    "apps/admin",
+    "tools/license-generator"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @grocerypos/desktop",
+    "build": "npm run build -w @grocerypos/desktop",
+    "build:win": "npm run build:win -w @grocerypos/desktop",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "test": "npm run test --workspaces --if-present",
+    "test:watch": "npm run test:watch -w @grocerypos/desktop",
+    "seed": "npm run seed -w @grocerypos/desktop",
+    "license:gen": "npm run start -w @grocerypos/license-generator"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.1",
+    "eslint": "^9.39.1",
+    "eslint-plugin-react-hooks": "^7.0.1",
+    "globals": "^16.5.0",
+    "typescript": "5.9.3",
+    "typescript-eslint": "^8.46.2"
+  }
+}

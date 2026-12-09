@@ -1,0 +1,16 @@
+/**
+ * @grocerypos/shared — pure, dependency-free logic used by the desktop app,
+ * the owner PWA, the admin panel and the Supabase edge functions.
+ *
+ * Nothing here may import Electron, React, better-sqlite3 or `node:fs`:
+ * it must stay runnable in a browser, in Node and in Deno.
+ */
+
+export * from './money.js';
+export * from './quantity.js';
+export * from './ids.js';
+export * from './permissions.js';
+export * from './text.js';
+export * from './time.js';
+export * from './errors.js';
+export * from './types.js';

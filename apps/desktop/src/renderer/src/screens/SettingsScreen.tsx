@@ -1,0 +1,259 @@
+import type { ReactNode } from 'react';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { AppSettings, Language, PaperWidth, ThemeMode } from '@grocerypos/shared';
+import { tryCall } from '../lib/api.js';
+import { useAppStore } from '../store/app.store.js';
+import { Badge, Banner, Button, Card, Field, Select, TextInput } from '../components/ui.jsx';
+
+/**
+ * Settings.
+ *
+ * Every change goes through `settings:write`, which validates the value in the
+ * main process and writes an audit entry — so "who turned off the cash drawer"
+ * is always answerable.
+ */
+export function SettingsScreen(): ReactNode {
+  const { t } = useTranslation();
+  const settings = useAppStore((s) => s.settings);
+  const setSettings = useAppStore((s) => s.setSettings);
+  const store = useAppStore((s) => s.store);
+  const license = useAppStore((s) => s.license);
+  const dataDir = useAppStore((s) => s.dataDir);
+  const dbPath = useAppStore((s) => s.dbPath);
+  const appVersion = useAppStore((s) => s.appVersion);
+  const toast = useAppStore((s) => s.toast);
+  const session = useAppStore((s) => s.session);
+
+  const canEdit = session?.permissions.includes('settings.edit') === true;
+  const [integrity, setIntegrity] = useState<string | null>(null);
+
+  const patch = async (change: Partial<AppSettings>): Promise<void> => {
+    const result = await tryCall('settings:write', change);
+    if (result.ok) {
+      setSettings(result.data);
+      toast('ok', t('app.saved'));
+    } else {
+      toast('error', t(result.error.messageKey));
+    }
+  };
+
+  return (
+    <div className="stack">
+      <h1>{t('settings.title')}</h1>
+
+      {!canEdit && <Banner tone="warn">{t('errors.permission_denied')}</Banner>}
+
+      <Card title={t('settings.display')}>
+        <div className="row wrap" style={{ alignItems: 'flex-start', gap: 'var(--s-5)' }}>
+          <div style={{ minWidth: 200 }}>
+            <Field label={t('app.language')} id="lang">
+              <Select<Language>
+                id="lang"
+                value={settings.language}
+                disabled={!canEdit}
+                onChange={(language) => void patch({ language })}
+                options={[
+                  { value: 'ar', label: t('app.arabic') },
+                  { value: 'fr', label: t('app.french') },
+                ]}
+              />
+            </Field>
+          </div>
+          <div style={{ minWidth: 200 }}>
+            <Field label={t('firstRun.step3.digits')} id="digits">
+              <Select<'western' | 'arabic'>
+                id="digits"
+                value={settings.digits}
+                disabled={!canEdit}
+                onChange={(digits) => void patch({ digits })}
+                options={[
+                  { value: 'western', label: t('firstRun.step3.digitsWestern') },
+                  { value: 'arabic', label: t('firstRun.step3.digitsArabic') },
+                ]}
+              />
+            </Field>
+          </div>
+          <div style={{ minWidth: 200 }}>
+            <Field label={t('settings.theme')} id="theme">
+              <Select<ThemeMode>
+                id="theme"
+                value={settings.theme}
+                disabled={!canEdit}
+                onChange={(theme) => void patch({ theme })}
+                options={[
+                  { value: 'light', label: t('settings.themeLight') },
+                  { value: 'dark', label: t('settings.themeDark') },
+                  { value: 'system', label: t('settings.themeSystem') },
+                ]}
+              />
+            </Field>
+          </div>
+        </div>
+      </Card>
+
+      <Card title={t('settings.printing')}>
+        <div className="row wrap" style={{ alignItems: 'flex-start', gap: 'var(--s-5)' }}>
+          <div style={{ minWidth: 200 }}>
+            <Field label={t('firstRun.step3.paperWidth')} id="paper">
+              <Select<PaperWidth>
+                id="paper"
+                value={settings.paperWidth}
+                disabled={!canEdit}
+                onChange={(paperWidth) => void patch({ paperWidth })}
+                options={[
+                  { value: 80, label: t('firstRun.step3.paper80') },
+                  { value: 58, label: t('firstRun.step3.paper58') },
+                ]}
+              />
+            </Field>
+          </div>
+          <div style={{ minWidth: 240 }}>
+            <Field label={t('settings.cashRounding')} id="rounding">
+              <Select<number>
+                id="rounding"
+                value={settings.cashRoundingCentimes}
+                disabled={!canEdit}
+                onChange={(cashRoundingCentimes) => void patch({ cashRoundingCentimes })}
+                options={[
+                  { value: 0, label: t('settings.noRounding') },
+                  { value: 500, label: t('settings.roundTo5') },
+                ]}
+              />
+            </Field>
+          </div>
+        </div>
+        <p className="small muted" style={{ marginBlockStart: 'var(--s-3)' }}>
+          {t('home.comingSoon')} — P1-M4
+        </p>
+      </Card>
+
+      <Card title={t('settings.general')}>
+        <div className="row wrap" style={{ alignItems: 'flex-start', gap: 'var(--s-5)' }}>
+          <div style={{ width: 190 }}>
+            <Field label={t('settings.dayStartHour')} id="dayStart">
+              <TextInput
+                id="dayStart"
+                type="number"
+                inputMode="numeric"
+                value={String(settings.dayStartHour)}
+                disabled={!canEdit}
+                onChange={(v) => {
+                  const n = Number.parseInt(v, 10);
+                  if (Number.isInteger(n) && n >= 0 && n <= 23) void patch({ dayStartHour: n });
+                }}
+              />
+            </Field>
+          </div>
+          <div style={{ width: 190 }}>
+            <Field label={t('settings.expiryWarningDays')} id="expiry">
+              <TextInput
+                id="expiry"
+                type="number"
+                inputMode="numeric"
+                value={String(settings.expiryWarningDays)}
+                disabled={!canEdit}
+                onChange={(v) => {
+                  const n = Number.parseInt(v, 10);
+                  if (Number.isInteger(n) && n >= 1 && n <= 365) void patch({ expiryWarningDays: n });
+                }}
+              />
+            </Field>
+          </div>
+          <div style={{ width: 190 }}>
+            <Field label={t('settings.backupKeepCount')} id="backups">
+              <TextInput
+                id="backups"
+                type="number"
+                inputMode="numeric"
+                value={String(settings.backupKeepCount)}
+                disabled={!canEdit}
+                onChange={(v) => {
+                  const n = Number.parseInt(v, 10);
+                  if (Number.isInteger(n) && n >= 1 && n <= 365) void patch({ backupKeepCount: n });
+                }}
+              />
+            </Field>
+          </div>
+        </div>
+      </Card>
+
+      <Card title={t('settings.store')}>
+        <table className="table">
+          <tbody>
+            <tr>
+              <td>{t('firstRun.step1.storeName')}</td>
+              <td><strong>{store?.name ?? '—'}</strong></td>
+            </tr>
+            <tr>
+              <td>{t('firstRun.step1.phone')}</td>
+              <td>{store?.phone ?? '—'}</td>
+            </tr>
+            <tr>
+              <td>{t('firstRun.step1.address')}</td>
+              <td>{store?.addressLine ?? '—'}</td>
+            </tr>
+          </tbody>
+        </table>
+      </Card>
+
+      <Card title={t('settings.data')}>
+        <table className="table">
+          <tbody>
+            <tr>
+              <td>{t('app.version')}</td>
+              <td className="mono">{appVersion}</td>
+            </tr>
+            <tr>
+              <td>{t('settings.machineId')}</td>
+              <td className="mono" style={{ userSelect: 'text' }}>{license.machineId || '—'}</td>
+            </tr>
+            <tr>
+              <td>{t('settings.dataFolder')}</td>
+              <td className="small mono" style={{ wordBreak: 'break-all' }}>{dataDir}</td>
+            </tr>
+            <tr>
+              <td>{t('settings.dbPath')}</td>
+              <td className="small mono" style={{ wordBreak: 'break-all' }}>{dbPath}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div className="row wrap" style={{ marginBlockStart: 'var(--s-4)' }}>
+          <Button
+            onClick={async () => {
+              const result = await tryCall('app:openDataFolder');
+              if (!result.ok) toast('error', t(result.error.messageKey));
+            }}
+          >
+            {t('settings.openDataFolder')}
+          </Button>
+          <Button
+            onClick={async () => {
+              setIntegrity(null);
+              const result = await tryCall('app:integrityCheck', { quick: false });
+              if (!result.ok) {
+                toast('error', t(result.error.messageKey));
+                return;
+              }
+              const problems =
+                result.data.problems.length +
+                result.data.stockMismatchCount +
+                result.data.balanceMismatchCount +
+                result.data.foreignKeyViolationCount;
+              setIntegrity(
+                result.data.ok
+                  ? t('settings.integrityOk')
+                  : t('settings.integrityProblem', { count: problems }),
+              );
+              toast(result.data.ok ? 'ok' : 'warn', result.data.ok ? t('settings.integrityOk') : t('settings.integrityProblem', { count: problems }));
+            }}
+          >
+            {t('settings.integrityCheck')}
+          </Button>
+          {integrity !== null && <Badge tone={integrity === t('settings.integrityOk') ? 'ok' : 'danger'}>{integrity}</Badge>}
+        </div>
+      </Card>
+    </div>
+  );
+}

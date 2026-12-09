@@ -1,0 +1,137 @@
+import { join } from 'node:path';
+import { app, BrowserWindow, ipcMain, shell, type BrowserWindowConstructorOptions } from 'electron';
+import { AppRuntime, type PlatformAdapter } from './app-runtime.js';
+import { registerIpc } from './ipc/register.js';
+import type { EventName, EventPayloads } from '../preload/api.js';
+
+/**
+ * The Electron entry point — the ONLY file in `src/main` that imports
+ * `electron`. Everything below it is plain Node, which is what makes the data
+ * layer unit-testable.
+ */
+
+const isDev = !app.isPackaged;
+
+/** One instance only: two copies of the till would fight over the database. */
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+}
+
+let mainWindow: BrowserWindow | null = null;
+let runtime: AppRuntime | null = null;
+let unregisterIpc: (() => void) | null = null;
+
+function platformAdapter(): PlatformAdapter {
+  return {
+    openPath: async (path: string) => {
+      const error = await shell.openPath(path);
+      return error === '';
+    },
+    emit: <E extends EventName>(event: E, payload: EventPayloads[E]) => {
+      if (mainWindow !== null && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send(event, payload);
+      }
+    },
+  };
+}
+
+function windowOptions(): BrowserWindowConstructorOptions {
+  return {
+    // Fits a 1366x768 shop screen with room to spare, and remembers nothing
+    // fancy: low-end PCs do not need a frameless custom chrome.
+    width: 1280,
+    height: 760,
+    minWidth: 1024,
+    minHeight: 640,
+    show: false,
+    backgroundColor: '#f6f7f9',
+    autoHideMenuBar: true,
+    title: 'GroceryPOS DZ',
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.js'),
+      // Security baseline: the renderer gets no Node, no remote module, and a
+      // separate context, so a bad paste in the UI cannot reach the database.
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false, // the preload needs `process.platform`; it exposes nothing else
+      webSecurity: true,
+      spellcheck: false,
+      // No GPU assumptions (§4.1): shops run Windows on integrated graphics.
+      backgroundThrottling: false,
+    },
+  };
+}
+
+function createWindow(): BrowserWindow {
+  const win = new BrowserWindow(windowOptions());
+
+  win.once('ready-to-show', () => {
+    win.show();
+    if (isDev) win.webContents.openDevTools({ mode: 'detach' });
+  });
+
+  // Never let the UI navigate away or open a second window.
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:/.test(url)) void shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  win.webContents.on('will-navigate', (event, url) => {
+    const devServer = process.env.ELECTRON_RENDERER_URL;
+    if (devServer === undefined || !url.startsWith(devServer)) event.preventDefault();
+  });
+
+  const devServer = process.env.ELECTRON_RENDERER_URL;
+  if (isDev && devServer !== undefined) {
+    void win.loadURL(devServer);
+  } else {
+    void win.loadFile(join(__dirname, '../renderer/index.html'));
+  }
+
+  return win;
+}
+
+app.whenReady().then(
+  () => {
+    runtime = AppRuntime.start({
+      appVersion: app.getVersion(),
+      platform: platformAdapter(),
+      quickStart: isDev,
+    });
+
+    process.env.GROCERYPOS_VERSION = app.getVersion();
+    unregisterIpc = registerIpc(ipcMain, runtime);
+
+    mainWindow = createWindow();
+
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) mainWindow = createWindow();
+    });
+  },
+  (error: unknown) => {
+    // Nothing is up yet, so there is no window to show a message in.
+    process.stderr.write(`fatal: ${String(error)}\n`);
+    app.exit(1);
+  },
+);
+
+app.on('second-instance', () => {
+  if (mainWindow !== null && !mainWindow.isDestroyed()) {
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+  }
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit();
+});
+
+/**
+ * Clean shutdown: flush the WAL and record that the exit was orderly, so the
+ * next launch knows whether to run the full integrity check.
+ */
+app.on('before-quit', () => {
+  unregisterIpc?.();
+  unregisterIpc = null;
+  runtime?.shutdown();
+  runtime = null;
+});

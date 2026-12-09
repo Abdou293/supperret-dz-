@@ -1,0 +1,18 @@
+{
+  "//": "Editor convenience: a superset of both real configs. CI typechecks tsconfig.node.json and tsconfig.web.json separately, and those two are what enforce the main/renderer boundary.",
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node", "vite/client"],
+    "jsx": "react-jsx",
+    "baseUrl": ".",
+    "paths": {
+      "@grocerypos/shared": ["../../packages/shared/src/index.ts"],
+      "@grocerypos/shared/*": ["../../packages/shared/src/*"],
+      "@main/*": ["src/main/*"],
+      "@renderer/*": ["src/renderer/src/*"],
+      "@preload/*": ["src/preload/*"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx", "tests/**/*.ts", "scripts/**/*.ts", "types/**/*.d.ts", "*.ts"]
+}

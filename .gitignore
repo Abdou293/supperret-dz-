@@ -1,0 +1,59 @@
+# dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# build output
+dist/
+out/
+build/
+release/
+*.tsbuildinfo
+
+# electron-builder
+apps/desktop/release/
+apps/desktop/out/
+
+# USB package binaries (built artifacts, not source)
+USB_PACKAGE/Setup.exe
+USB_PACKAGE/*.exe
+USB_PACKAGE/*.blockmap
+USB_PACKAGE/latest.yml
+
+# secrets / env
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+!**/public/*.key
+secrets/
+tools/license-generator/keys/
+
+# logs
+*.log
+npm-debug.log*
+logs/
+
+# test / coverage
+coverage/
+.nyc_output/
+test-results/
+playwright-report/
+
+# local databases & backups
+*.sqlite
+*.sqlite3
+*.db
+*.db-wal
+*.db-shm
+local-data/
+.tmp/
+
+# editors / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,0 +1,79 @@
+# GroceryPOS — نظام تسيير محلات المواد الغذائية
+
+A grocery-store management system for Algeria, in three parts:
+
+| Part | What it is | How it is sold |
+|---|---|---|
+| **Desktop** (`apps/desktop`) | Windows POS: scanning, thermal receipts, stock, debts, reports. **Works 100 % offline, forever.** | one-time, per shop, installed from a USB stick |
+| **Cloud sync** (`supabase/`) | optional upload of the shop's data to one Supabase project | yearly add-on |
+| **Owner app** (`apps/owner-pwa`) | installable phone app: how the shop is doing, alerts | with the sync subscription |
+
+Arabic is the first language (RTL throughout); French is fully supported.
+Money is stored as integer centimes, quantities as integer thousandths — never
+floating point.
+
+## Repository
+
+```
+apps/desktop            Electron + React + TypeScript + SQLite  ← the product
+apps/owner-pwa          owner's phone app (Phase 3)
+apps/admin              the seller's own admin panel (Phase 3)
+packages/shared         money, quantity, ids, permissions, text — no dependencies
+supabase/               schema, RLS policies, Edge Functions (Phase 2)
+tools/license-generator CLI, for the seller only. Never shipped.
+docs/                   architecture, ER diagram, sync, licensing, threat model, runbooks
+USB_PACKAGE/            what goes on the customer's USB stick (Phase 1, M7)
+```
+
+## Commands
+
+```bash
+npm install          # once, at the root (npm workspaces)
+npm run dev          # run the desktop app with hot reload
+npm run typecheck    # both TypeScript projects, strict
+npm run lint         # ESLint — also enforces the architecture boundaries
+npm run test         # all test suites
+npm run build        # build the desktop bundles
+npm run build:win    # build Setup.exe (Windows, x64, NSIS)
+```
+
+The desktop tests run on **Electron's** Node, not the system Node, because
+`better-sqlite3` is compiled for Electron's ABI. That is handled automatically
+by `apps/desktop/scripts/run-vitest.mjs`.
+
+## Current state
+
+**Phase 1, Milestone 1 is complete and verified:** project setup, the full
+SQLite schema with forward-only migrations, append-only triggers, the integrity
+checker, PIN authentication with roles and a permission matrix enforced in the
+main process, the audit log, the sync outbox, settings, the first-run wizard,
+Arabic/French UI, and the licence/trial plumbing.
+
+Verified by: `npm run lint` clean, `npm run typecheck` clean, **205 tests
+passing** (92 shared + 113 desktop), `npm run build` succeeding, and a
+Playwright smoke test that drives the real built application end to end.
+
+See `docs/architecture.md` for the milestone table.
+
+## Documentation
+
+| File | What it answers |
+|---|---|
+| `docs/architecture.md` | processes, boundaries, data rules, pragmas, migrations |
+| `docs/er-diagram.md` | every table and relationship (mermaid) |
+| `docs/sync-protocol.md` | outbox, enrollment, push/pull, retention, tenant isolation |
+| `docs/licensing.md` | machine ID, licence format, offline verification, the generator |
+| `docs/threat-model.md` | what we protect, from whom, with what — and what we do not |
+| `docs/deployment.md` | build, installer, data locations, release checklist |
+| `docs/runbook-support.md` | what to do when a shopkeeper calls |
+
+## Security rules that are not negotiable
+
+- The Supabase **service-role key never leaves an Edge Function**. Not in the
+  desktop app, not in the phone app, not in git.
+- Row Level Security on `owner_id` for every cloud table, with automated tests
+  proving owner A cannot reach owner B's data through tables, views, Realtime or
+  Edge Functions.
+- The licence **private key** lives only on the seller's machine, outside git.
+  The app ships the public key.
+- PIN hashes are stripped from everything that leaves the shop PC.

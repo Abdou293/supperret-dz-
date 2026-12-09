@@ -1,0 +1,189 @@
+# Architecture — GroceryPOS DZ
+
+> This document is the contract the code is written against. When the code and
+> this file disagree, that is a bug in one of them.
+
+## 1. What the product is
+
+Three parts, sold separately:
+
+| Part | What it is | Who pays | Network |
+|---|---|---|---|
+| **A. Desktop** | Windows POS: till, barcodes, stock, receipts | one-time licence per shop | **never needs the internet** |
+| **B. Cloud sync** | push-only upload to one shared Supabase project | yearly add-on | optional |
+| **C. Owner PWA** | phone dashboard + alerts for the shop owner | included with B | required |
+
+The desktop app is the product. Everything else is an add-on that must be able
+to fail, expire or be switched off **without the till stopping**.
+
+## 2. Process boundaries (desktop)
+
+```
+┌────────────────────────────────────────────────────────────────┐
+│ Electron MAIN process (Node)                                   │
+│  src/main/index.ts        ← the ONLY file that imports electron│
+│  src/main/app-runtime.ts  ← boots db, holds the session        │
+│  src/main/ipc/            ← channel handlers + permission gate │
+│  src/main/services/       ← business logic (plain Node)        │
+│  src/main/db/             ← better-sqlite3, migrations         │
+│  src/main/security/       ← PIN hashing, machine id            │
+└───────────────▲────────────────────────────────────────────────┘
+                │ ipcMain.handle  (allow-listed channels only)
+┌───────────────┴────────────────────────────────────────────────┐
+│ PRELOAD  src/preload/index.ts                                  │
+│  contextBridge.exposeInMainWorld('api', …)                     │
+│  src/preload/api.ts = THE CONTRACT (types + channel list)      │
+└───────────────▲────────────────────────────────────────────────┘
+                │ window.api.invoke(channel, payload)
+┌───────────────┴────────────────────────────────────────────────┐
+│ RENDERER (React, sandboxed: no Node, no fs, no database)       │
+│  src/renderer/src/screens, components, store, i18n             │
+└────────────────────────────────────────────────────────────────┘
+```
+
+**Rules enforced by ESLint** (`eslint.config.js`):
+
+- `src/main/services/**`, `src/main/db/**`, `src/main/security/**` may **not**
+  import `electron`. That is what lets the entire data layer run under Vitest in
+  plain Node. Electron-only capability goes behind `PlatformAdapter`.
+- `src/renderer/**` may **not** import `electron`, `better-sqlite3`, any Node
+  built-in, or anything under `src/main/`.
+- The renderer and the main process share types **only** through
+  `src/preload/api.ts`.
+
+**Rules enforced by tests**: `tests/ipc.test.ts` calls every privileged channel
+with no session and as a cashier, and asserts each one is refused.
+
+### Why the session lives in the main process
+
+`AppRuntime` holds the logged-in `AuthSession`. The renderer never receives a
+token and never sends one; it asks *"who am I?"* and gets a copy. A compromised
+renderer therefore cannot forge a role — the only thing it can do is call a
+channel, and every privileged channel re-reads the session from `AppRuntime`.
+
+### Running the tests on Electron's Node
+
+`better-sqlite3` is a native addon compiled for Electron's ABI. `scripts/run-vitest.mjs`
+runs Vitest on Electron's own Node binary (`ELECTRON_RUN_AS_NODE=1`), so the
+tests exercise the exact native build that ships. No second compile, no drift
+between "tested" and "shipped".
+
+## 3. Global data rules
+
+These apply to every table, in the desktop and in the cloud.
+
+1. **Money is an INTEGER number of centimes.** 1 DZD = 100 centimes. Columns end
+   in `_centimes`. There is no float anywhere in the money path — see
+   `packages/shared/src/money.ts` and its 33 tests.
+2. **Quantities are INTEGER thousandths of the selling unit.** 1 piece = 1000,
+   0.350 kg = 350. Columns end in `_thousandths`.
+3. **Percentages are INTEGER basis points.** 12.5 % = 1250 bp. Columns end in `_bp`.
+4. **Timestamps are ISO-8601 UTC strings with milliseconds.** Reports group by
+   the shop's *local business day*, which may start at a configurable hour.
+5. **Primary keys are UUID v7** — time-sortable, so index inserts stay at the
+   right edge of the B-tree and the cloud can page by id.
+6. Every business table carries `id`, `store_id`, `device_id`, `created_at`,
+   `updated_at`, `deleted_at`.
+7. **All tables are `STRICT`.** SQLite rejects a value of the wrong type instead
+   of coercing it. This is the single most important guard on money columns.
+
+### Append-only tables
+
+`sales`, `sale_lines`, `sale_payments`, `stock_movements`, `cash_movements`,
+`customer_ledger`, `supplier_ledger`, `audit_log`.
+
+Database **triggers** abort any `UPDATE` or `DELETE` on these tables. A void or
+a return is a **new document** with `doc_type = 'void' | 'return'` and
+`original_sale_id` pointing at the original. A finalized sale is never edited.
+
+### Ledger + cache
+
+Stock is `SUM(stock_movements.qty_thousandths)` for a product — the quantity is
+**signed**, so the sum *is* the stock. `product_stock` is a cache that exists
+only so the till is fast; `rebuildStockCache()` rewrites it from the ledger, and
+the start-up integrity check compares the two and repairs a mismatch
+automatically. The same holds for `customers.balance_centimes` /
+`customer_ledger` and the supplier pair.
+
+### The sync outbox
+
+Every change to a synced table writes one `sync_outbox` row **inside the same
+transaction as the change itself**. If the transaction committed, the intent to
+sync committed with it; if it rolled back, nothing is queued. `seq` is an
+`AUTOINCREMENT` integer, so ordering is strict per device even if the clock
+moves backwards. `id` is a UUID so retries are idempotent.
+
+`sanitizeForSync()` strips columns that must never leave the machine — above all
+`users.pin_hash` and `users.pin_salt`. The cloud has no business holding the
+credential that opens a shop's till.
+
+## 4. Where the data lives
+
+| Path (Windows) | What |
+|---|---|
+| `%ProgramData%\GroceryPOS\db\shop.db` | the SQLite database (WAL) |
+| `%ProgramData%\GroceryPOS\backups\` | automatic + manual backups |
+| `%ProgramData%\GroceryPOS\logs\` | rotating logs (2 MB × 5) |
+| `%ProgramData%\GroceryPOS\images\` | product images |
+| `%ProgramData%\GroceryPOS\exports\` | CSV / Excel / PDF exports |
+| `%ProgramData%\GroceryPOS\license.key` | the signed licence |
+
+**Never the install folder.** Reinstalling or updating must not be able to
+delete a shop's sales history. Override with `GROCERYPOS_DATA_DIR` (tests do).
+
+### SQLite pragmas
+
+| Pragma | Value | Why |
+|---|---|---|
+| `journal_mode` | `WAL` | the UI reads while a sale is written; survives a kill |
+| `synchronous` | `FULL` | a committed sale survives a power cut — shops have no UPS |
+| `foreign_keys` | `ON` | a sale line can never point at a missing product |
+| `busy_timeout` | `5000` | ride out a momentary lock instead of failing |
+| `cache_size` | `-16000` (16 MB) | comfortable on a 4 GB shop PC |
+| `auto_vacuum` | `INCREMENTAL` | the file does not grow forever |
+| `trusted_schema` | `OFF` | hardening |
+
+Transactions use `BEGIN IMMEDIATE` (`withTransaction`): the write lock is taken
+up front, so two writers fail fast instead of deadlocking mid-sale. Nested calls
+reuse the outer transaction — that is what lets `finalizeSale` compose smaller
+services and still be **one** atomic write.
+
+## 5. Migrations
+
+Forward-only, numbered, one SQL file each, listed in
+`src/main/db/migrations/index.ts`.
+
+- **Append only.** Never edit a migration that has shipped: the runner stores a
+  SHA-256 of each applied migration and refuses to start if one changed.
+- Each migration runs in **one transaction** — a crash leaves the database at the
+  previous version, never half-migrated.
+- A database **newer** than the build refuses to open, with a message telling the
+  shop to install the newer version. A silent downgrade would lose data.
+
+## 6. Security model (desktop)
+
+| Threat | Control |
+|---|---|
+| Cashier voids sales to pocket cash | `pos.void_sale` permission + mandatory reason + append-only audit log |
+| Cashier guesses the owner PIN | scrypt (N=16384) + 5 attempts then a 5-minute lock + every attempt audited |
+| Renderer compromised (bad paste, XSS in a product name) | `contextIsolation`, no `nodeIntegration`, CSP `default-src 'none'`, allow-listed channels, permissions re-checked in main |
+| Licence copied to another PC | licence is bound to a hashed hardware machine id, verified offline with an embedded Ed25519 public key (P1-M7) |
+| Database stolen on a USB stick | PIN hashes are salted + scrypt; the PIN is not the data's confidentiality boundary — physical access to the shop PC is |
+| Cloud tenant reads another tenant's data | Supabase RLS on `owner_id`, proven by automated tests (P2-M1) |
+
+The full threat model is in [`threat-model.md`](./threat-model.md).
+
+## 7. Milestones
+
+| Milestone | Scope | State |
+|---|---|---|
+| **P1-M1** | monorepo, DB + migrations, i18n, login/roles, audit | ✅ done |
+| P1-M2 | products, categories, stock ledger, CSV import | next |
+| P1-M3 | POS, barcode scanner, payments, shifts | |
+| P1-M4 | receipt + label printing, cash drawer | |
+| P1-M5 | purchases, suppliers, customer credit | |
+| P1-M6 | reports, dashboard, backups | |
+| P1-M7 | licensing, NSIS installer, USB_PACKAGE | |
+| P1-M8 | hardening, performance, demo mode — **stop and test** | |
+| P2-M1…M6 | Supabase schema + RLS, sync, rollups, owner PWA, push, admin | |
+| P3-M1…M2 | multi-store transfers, offline updates, diagnostics | |

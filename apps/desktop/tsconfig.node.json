@@ -1,0 +1,22 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": ["node", "vite/client"],
+    "baseUrl": ".",
+    "paths": {
+      "@grocerypos/shared": ["../../packages/shared/src/index.ts"],
+      "@grocerypos/shared/*": ["../../packages/shared/src/*"],
+      "@main/*": ["src/main/*"]
+    }
+  },
+  "include": [
+    "src/main/**/*.ts",
+    "src/preload/**/*.ts",
+    "tests/**/*.ts",
+    "scripts/**/*.ts",
+    "types/**/*.d.ts",
+    "electron.vite.config.ts",
+    "vitest.config.ts"
+  ]
+}

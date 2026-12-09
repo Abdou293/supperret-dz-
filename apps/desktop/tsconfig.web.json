@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"],
+    "jsx": "react-jsx",
+    "baseUrl": ".",
+    "paths": {
+      "@grocerypos/shared": ["../../packages/shared/src/index.ts"],
+      "@grocerypos/shared/*": ["../../packages/shared/src/*"],
+      "@renderer/*": ["src/renderer/src/*"],
+      "@preload/*": ["src/preload/*"]
+    }
+  },
+  "include": ["src/renderer/**/*.ts", "src/renderer/**/*.tsx", "src/preload/**/*.ts", "types/**/*.d.ts"]
+}
