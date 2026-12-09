@@ -9,6 +9,8 @@ import { HomeScreen } from './screens/HomeScreen.jsx';
 import { UsersScreen } from './screens/UsersScreen.jsx';
 import { AuditScreen } from './screens/AuditScreen.jsx';
 import { SettingsScreen } from './screens/SettingsScreen.jsx';
+import { ProductsScreen } from './screens/ProductsScreen.jsx';
+import { StockScreen } from './screens/StockScreen.jsx';
 import { PlaceholderScreen } from './screens/PlaceholderScreen.jsx';
 
 /**
@@ -32,8 +34,8 @@ interface NavEntry {
 const NAV: NavEntry[] = [
   { route: 'home', icon: '🏠', labelKey: 'nav.home', permission: null, milestone: null },
   { route: 'pos', icon: '🧾', labelKey: 'nav.pos', permission: 'pos.sell', milestone: 'P1-M3' },
-  { route: 'products', icon: '📦', labelKey: 'nav.products', permission: 'product.view', milestone: 'P1-M2' },
-  { route: 'stock', icon: '📊', labelKey: 'nav.stock', permission: 'stock.view', milestone: 'P1-M2' },
+  { route: 'products', icon: '📦', labelKey: 'nav.products', permission: 'product.view', milestone: null },
+  { route: 'stock', icon: '📊', labelKey: 'nav.stock', permission: 'stock.view', milestone: null },
   { route: 'purchases', icon: '🚚', labelKey: 'nav.purchases', permission: 'stock.receive', milestone: 'P1-M5' },
   { route: 'customers', icon: '👥', labelKey: 'nav.customers', permission: 'customer.view', milestone: 'P1-M5' },
   { route: 'suppliers', icon: '🏭', labelKey: 'nav.suppliers', permission: 'supplier.view', milestone: 'P1-M5' },
@@ -196,9 +198,9 @@ function ScreenFor({ route }: { route: Route }): ReactNode {
     case 'pos':
       return <PlaceholderScreen titleKey="nav.pos" milestone="P1-M3" />;
     case 'products':
-      return <PlaceholderScreen titleKey="nav.products" milestone="P1-M2" />;
+      return <ProductsScreen />;
     case 'stock':
-      return <PlaceholderScreen titleKey="nav.stock" milestone="P1-M2" />;
+      return <StockScreen />;
     case 'purchases':
       return <PlaceholderScreen titleKey="nav.purchases" milestone="P1-M5" />;
     case 'customers':

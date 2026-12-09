@@ -245,7 +245,10 @@ export const useAppStore = create<AppState>((set, get) => ({
 /** The formatting context derived from the current settings. */
 export function useFormatContext(): FormatContext {
   const digits = useAppStore((s) => s.settings.digits);
-  const currencyLabel = useAppStore((s) => s.store?.currencyLabel ?? 'DA');
+  const language = useAppStore((s) => s.settings.language);
+  const label = useAppStore((s) => s.store?.currencyLabel ?? 'DA');
+  // The default label is Latin "DA"; an Arabic screen reads "دج". A label the owner typed is kept as is.
+  const currencyLabel = language === 'ar' && label === 'DA' ? 'دج' : label;
   return { digits, currencyLabel };
 }
 

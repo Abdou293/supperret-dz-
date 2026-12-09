@@ -1,6 +1,8 @@
 /**
  * Launches the BUILT app and drives it like a shopkeeper would:
- * first-run wizard -> login -> dashboard -> users -> audit.
+ * first-run wizard -> login -> dashboard -> users -> audit -> products
+ * (create, search, adjust stock, stock card, CSV import) -> stock alerts and
+ * a stock-take -> settings in French and dark mode.
  * Saves a screenshot at each step and fails if the console logs an error.
  *
  * This is the "I have run it" check: a passing unit suite does not prove the
@@ -114,14 +116,131 @@ try {
   if (auditRows < 3) fail(`expected several audit entries, got ${auditRows}`);
   await win.screenshot({ path: join(shots, '09-audit.png') });
 
+
+  // --- Products (P1-M2) ----------------------------------------------------
+  const ean13 = (first12) => {
+    let sum = 0;
+    for (let i = 0; i < 12; i += 1) sum += Number(first12[i]) * (i % 2 === 0 ? 1 : 3);
+    return `${first12}${(10 - (sum % 10)) % 10}`;
+  };
+
+  await win.getByRole('button', { name: 'المنتجات' }).first().click();
+  await win.waitForSelector('input[type=search]');
+  await win.waitForSelector('text=لا توجد منتجات بعد');
+  await win.screenshot({ path: join(shots, '10-products-empty.png') });
+
+  // Create a product with an opening count and an expiry date.
+  await win.getByRole('button', { name: 'منتج جديد' }).first().click();
+  await win.waitForSelector('#p-name-ar');
+  await win.fill('#p-name-ar', 'حليب كامل الدسم 1 لتر');
+  await win.fill('#p-name-fr', 'Lait entier 1L');
+  await win.fill('#p-price', '140');
+  await win.fill('#p-cost', '110');
+  await win.getByRole('button', { name: 'إضافة باركود' }).click();
+  await win.locator('.barcode-row input').first().fill('6130000000012');
+  await win.fill('#p-open', '24');
+  await win.fill('#p-open-exp', '31/12/2030');
+  await win.screenshot({ path: join(shots, '11-product-editor.png') });
+  await win.locator('.modal').getByRole('button', { name: 'حفظ' }).click();
+  await win.waitForSelector('.modal', { state: 'detached', timeout: 10000 });
+  await win.waitForSelector('table.table tbody tr');
+  const firstRow = win.locator('table.table tbody tr').first();
+  if (!(await firstRow.innerText()).includes('حليب كامل الدسم')) fail('created product not listed');
+
+  // A duplicate barcode must be refused in Arabic.
+  await win.getByRole('button', { name: 'منتج جديد' }).first().click();
+  await win.fill('#p-name-ar', 'منتج مكرر');
+  await win.fill('#p-price', '10');
+  await win.getByRole('button', { name: 'إضافة باركود' }).click();
+  await win.locator('.barcode-row input').first().fill('6130000000012');
+  await win.locator('.modal').getByRole('button', { name: 'حفظ' }).click();
+  await win.waitForSelector('.modal .banner-danger', { timeout: 10000 });
+  const dup = await win.locator('.modal .banner-danger').innerText();
+  if (!dup.includes('الباركود')) fail(`expected Arabic duplicate-barcode message, got "${dup}"`);
+  await win.screenshot({ path: join(shots, '12-duplicate-barcode.png') });
+  await win.locator('.modal').getByRole('button', { name: 'إلغاء' }).click();
+
+  // Search (Arabic, with and without the definite article), then a miss.
+  await win.fill('input[type=search]', 'الحليب');
+  await win.waitForFunction(() => document.querySelectorAll('table.table tbody tr').length === 1);
+  await win.fill('input[type=search]', 'zzzz');
+  await win.waitForSelector('text=لا توجد نتائج مطابقة');
+  await win.fill('input[type=search]', '');
+  await win.waitForSelector('table.table tbody tr');
+
+  // Stock correction to the real shelf count.
+  await win.locator('table.table tbody tr').first().getByRole('button', { name: 'المزيد' }).click();
+  await win.getByRole('menuitem', { name: 'تسوية' }).click();
+  await win.fill('#op-qty', '20');
+  await win.locator('.modal').getByRole('button', { name: 'تأكيد' }).click();
+  await win.waitForSelector('.modal', { state: 'detached', timeout: 10000 });
+  await win.waitForFunction(() => document.querySelector('table.table tbody tr')?.textContent?.includes('20'));
+
+  // Stock card shows the opening count and the correction.
+  await win.locator('table.table tbody tr').first().getByRole('button', { name: 'بطاقة المخزون' }).click();
+  await win.waitForSelector('.modal table.table');
+  const card = await win.locator('.modal').innerText();
+  if (!card.includes('رصيد افتتاحي') || !card.includes('تسوية')) fail('stock card is missing its movements');
+  await win.screenshot({ path: join(shots, '13-stock-card.png') });
+  await win.locator('.modal').getByRole('button', { name: 'إغلاق' }).click();
+
+  // CSV import: 300 good rows, one nameless row, one unknown unit.
+  const lines = ['الباركود;الاسم;الصنف;الوحدة;السعر;سعر الشراء;الكمية'];
+  for (let i = 1; i <= 300; i += 1) {
+    lines.push(`${ean13(`61300001${String(i).padStart(4, '0')}`)};منتج رقم ${i};مواد غذائية ${i % 5};قطعة;${50 + i};${30 + i};${i % 40}`);
+  }
+  lines.push(`${ean13('613000020001')};;مواد غذائية 1;قطعة;10;5;1`);
+  lines.push(`${ean13('613000020002')};وحدة مجهولة;مواد غذائية 1;برميل;10;5;1`);
+  await win.getByRole('button', { name: 'استيراد من ملف' }).first().click();
+  await win.waitForSelector('[data-testid=import-file]', { state: 'attached' });
+  await win.screenshot({ path: join(shots, '14-import-start.png') });
+  await win.setInputFiles('[data-testid=import-file]', { name: 'products.csv', mimeType: 'text/csv', buffer: Buffer.from(`﻿${lines.join('\n')}\n`, 'utf8') });
+  await win.waitForSelector('.modal select.select', { timeout: 15000 });
+  await win.screenshot({ path: join(shots, '15-import-columns.png') });
+  await win.locator('.modal').getByRole('button', { name: 'التالي' }).click();
+  await win.waitForSelector('.count-grid', { timeout: 20000 });
+  const check = await win.locator('.modal').innerText();
+  if (!check.includes('300')) fail(`expected 300 new products in the preview, got:\n${check.slice(0, 400)}`);
+  if (!check.includes('الاسم فارغ') || !check.includes('وحدة غير معروفة')) fail('expected the two bad rows to be explained in Arabic');
+  await win.screenshot({ path: join(shots, '16-import-preview.png') });
+  await win.locator('.modal').getByRole('button', { name: 'استيراد الآن' }).click();
+  await win.locator('.modal').getByRole('button', { name: 'استيراد الآن' }).last().click(); // confirm "2 rows will be skipped"
+  await win.waitForSelector('text=تم الاستيراد', { timeout: 30000 });
+  await win.screenshot({ path: join(shots, '17-import-done.png') });
+  await win.locator('.modal').getByRole('button', { name: 'إنهاء' }).click();
+  await win.waitForSelector('.modal', { state: 'detached' });
+  await win.waitForFunction(() => document.body.innerText.includes('301'), null, { timeout: 10000 });
+  await win.screenshot({ path: join(shots, '18-products-list.png') });
+
+  // --- Stock: alerts + a stock-take ----------------------------------------
+  await win.getByRole('button', { name: 'المخزون' }).first().click();
+  await win.waitForSelector('.count-grid');
+  await win.screenshot({ path: join(shots, '19-stock-alerts.png') });
+  await win.getByRole('tab', { name: 'الجرد' }).click();
+  await win.getByRole('button', { name: 'بدء جرد جديد' }).first().click();
+  await win.locator('.modal').getByRole('button', { name: 'بدء جرد جديد' }).click();
+  await win.waitForSelector('input[type=search]');
+  await win.fill('input[type=search]', '6130000000012'); // what a scanner types
+  await win.press('input[type=search]', 'Enter');
+  await win.waitForSelector('input[inputmode=numeric]');
+  await win.fill('input[inputmode=numeric]', '18');
+  await win.press('input[inputmode=numeric]', 'Enter');
+  await win.waitForSelector('table.table tbody tr');
+  const stLine = await win.locator('table.table tbody tr').first().innerText();
+  if (!stLine.includes('18') || !stLine.includes('-2')) fail(`expected counted 18 and variance -2, got "${stLine}"`);
+  await win.screenshot({ path: join(shots, '20-stocktake.png') });
+  await win.getByRole('button', { name: 'تطبيق الجرد' }).first().click();
+  await win.locator('.modal').getByRole('button', { name: 'تطبيق الجرد' }).click();
+  await win.waitForSelector('text=تم تطبيق الجرد', { timeout: 10000 });
+
   // --- Settings + French -------------------------------------------------
   await win.getByRole('button', { name: 'الإعدادات' }).first().click();
   await win.waitForSelector('#lang');
-  await win.screenshot({ path: join(shots, '10-settings-ar.png') });
+  await win.screenshot({ path: join(shots, '21-settings-ar.png') });
   await win.selectOption('#lang', 'fr');
   await win.waitForFunction(() => document.documentElement.getAttribute('dir') === 'ltr', null, { timeout: 10000 });
   await win.waitForTimeout(400);
-  await win.screenshot({ path: join(shots, '11-settings-fr-ltr.png') });
+  await win.screenshot({ path: join(shots, '22-settings-fr-ltr.png') });
 
   const frHeading = await win.locator('h1').first().innerText();
   if (!frHeading.toLowerCase().includes('réglages')) fail(`expected French heading, got "${frHeading}"`);
@@ -130,7 +249,7 @@ try {
   await win.selectOption('#theme', 'dark');
   await win.waitForFunction(() => document.documentElement.getAttribute('data-theme') === 'dark', null, { timeout: 10000 });
   await win.waitForTimeout(400);
-  await win.screenshot({ path: join(shots, '12-dark-fr.png') });
+  await win.screenshot({ path: join(shots, '23-dark-fr.png') });
 
   if (errors.length > 0) fail(`console errors:\n${errors.join('\n')}`);
 

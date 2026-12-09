@@ -12,17 +12,39 @@
  */
 
 import type {
+  AdjustStockInput,
   AppBootstrap,
   AppSettings,
   AppUser,
   AuditEntry,
   AuthSession,
+  BarcodeHit,
+  Category,
+  ImportCommitResult,
+  ImportMapping,
+  ImportOptions,
+  ImportParseResult,
+  ImportPreview,
   IpcResult,
   LicenseStatus,
+  OpeningStockInput,
   Permission,
+  ProductDetail,
+  ProductFilter,
+  ProductInput,
+  ProductListItem,
+  ProductPage,
+  ProductPatch,
+  ReceiveStockInput,
   Role,
+  StockAlertSummary,
+  StockCard,
+  StocktakeDetail,
+  StocktakeLineView,
+  StocktakeSummary,
   StoreProfile,
   SyncStatus,
+  WasteInput,
 } from '@grocerypos/shared';
 
 /** A user shown on the login screen. Never carries PIN material. */
@@ -117,6 +139,80 @@ export interface UpdateStoreRequest {
   currencyLabel?: string;
 }
 
+export interface SaveCategoryRequest {
+  id?: string;
+  nameAr: string;
+  nameFr?: string | null;
+  sortOrder?: number;
+  color?: string | null;
+}
+
+export interface SearchProductsRequest {
+  query: string;
+  limit?: number;
+  includeInactive?: boolean;
+  categoryId?: string | null;
+}
+
+export interface CreateProductRequest {
+  product: ProductInput;
+  /** First count. Needs `stock.receive` on top of `product.create`. */
+  opening?: OpeningStockInput | null;
+}
+
+export interface StockCardRequest {
+  productId: string;
+  limit?: number;
+  offset?: number;
+}
+
+export interface StockOpResult {
+  /** Quantity on hand after the operation, in thousandths. */
+  balanceThousandths: number;
+}
+
+export interface CountRequest {
+  stocktakeId: string;
+  productId: string;
+  countedQtyThousandths: number;
+  note?: string | null;
+}
+
+export interface ApplyStocktakeResult {
+  adjustedProducts: number;
+  unchangedProducts: number;
+  /** Value of the net change at average cost; `null` when the user may not see costs. */
+  netValueCentimes: number | null;
+}
+
+/** Bytes of a file the user picked, handed to the main process (never a path). */
+export interface ImportParseRequest {
+  fileName: string;
+  bytes: Uint8Array;
+}
+
+export interface ImportRunRequest {
+  parseId: string;
+  mapping: ImportMapping;
+  options: ImportOptions;
+}
+
+export interface TemplateFile {
+  fileName: string;
+  bytes: Uint8Array;
+}
+
+export interface SaveFileRequest {
+  suggestedName: string;
+  bytes: Uint8Array;
+}
+
+export interface SaveFileResponse {
+  saved: boolean;
+  /** Only the file NAME is returned — enough for a toast, no path leakage into the UI state. */
+  fileName: string | null;
+}
+
 /**
  * Every channel, with its request and response types.
  * Adding a channel here and forgetting the handler is a compile error, and
@@ -148,6 +244,40 @@ export interface ApiMap {
 
   'audit:list': { req: AuditListRequest | void; res: AuditEntry[] };
   'audit:count': { req: Omit<AuditListRequest, 'limit' | 'offset'> | void; res: number };
+
+  'categories:list': { req: void; res: Category[] };
+  'categories:save': { req: SaveCategoryRequest; res: Category };
+  'categories:delete': { req: { id: string }; res: { movedProducts: number } };
+
+  'products:search': { req: SearchProductsRequest; res: ProductListItem[] };
+  'products:list': { req: ProductFilter | void; res: ProductPage };
+  'products:get': { req: { id: string }; res: ProductDetail };
+  'products:byBarcode': { req: { barcode: string }; res: BarcodeHit | null };
+  'products:create': { req: CreateProductRequest; res: ProductDetail };
+  'products:update': { req: { id: string; patch: ProductPatch }; res: ProductDetail };
+  'products:delete': { req: { id: string }; res: { ok: true } };
+
+  'stock:receive': { req: ReceiveStockInput; res: StockOpResult };
+  'stock:adjust': { req: AdjustStockInput; res: StockOpResult };
+  'stock:waste': { req: WasteInput; res: StockOpResult };
+  'stock:card': { req: StockCardRequest; res: StockCard };
+  'stock:alerts': { req: { limit?: number } | void; res: StockAlertSummary };
+
+  'stocktake:list': { req: void; res: StocktakeSummary[] };
+  'stocktake:start': { req: { label?: string | null }; res: StocktakeSummary };
+  'stocktake:get': { req: { id: string }; res: StocktakeDetail };
+  'stocktake:count': { req: CountRequest; res: StocktakeLineView };
+  'stocktake:clear': { req: { stocktakeId: string; productId: string }; res: { ok: true } };
+  'stocktake:apply': { req: { id: string }; res: ApplyStocktakeResult };
+  'stocktake:cancel': { req: { id: string }; res: { ok: true } };
+
+  'import:parse': { req: ImportParseRequest; res: ImportParseResult };
+  'import:preview': { req: ImportRunRequest; res: ImportPreview };
+  'import:commit': { req: ImportRunRequest; res: ImportCommitResult };
+  'import:drop': { req: { parseId: string }; res: { ok: true } };
+  'import:template': { req: { format: 'csv' | 'xlsx' }; res: TemplateFile };
+
+  'files:saveAs': { req: SaveFileRequest; res: SaveFileResponse };
 
   'license:status': { req: void; res: LicenseStatus };
   'sync:status': { req: void; res: SyncStatus };
@@ -181,6 +311,34 @@ export const CHANNELS = [
   'users:changePin',
   'audit:list',
   'audit:count',
+  'categories:list',
+  'categories:save',
+  'categories:delete',
+  'products:search',
+  'products:list',
+  'products:get',
+  'products:byBarcode',
+  'products:create',
+  'products:update',
+  'products:delete',
+  'stock:receive',
+  'stock:adjust',
+  'stock:waste',
+  'stock:card',
+  'stock:alerts',
+  'stocktake:list',
+  'stocktake:start',
+  'stocktake:get',
+  'stocktake:count',
+  'stocktake:clear',
+  'stocktake:apply',
+  'stocktake:cancel',
+  'import:parse',
+  'import:preview',
+  'import:commit',
+  'import:drop',
+  'import:template',
+  'files:saveAs',
   'license:status',
   'sync:status',
 ] as const satisfies readonly Channel[];

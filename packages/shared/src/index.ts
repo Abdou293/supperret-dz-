@@ -14,3 +14,6 @@ export * from './text.js';
 export * from './time.js';
 export * from './errors.js';
 export * from './types.js';
+export * from './barcode.js';
+export * from './csv.js';
+export * from './catalog.js';

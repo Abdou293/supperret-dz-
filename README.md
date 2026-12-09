@@ -33,6 +33,7 @@ npm run dev          # run the desktop app with hot reload
 npm run typecheck    # both TypeScript projects, strict
 npm run lint         # ESLint — also enforces the architecture boundaries
 npm run test         # all test suites
+npm run seed         # fill the shop with ~500 demo products (close the app first)
 npm run build        # build the desktop bundles
 npm run build:win    # build Setup.exe (Windows, x64, NSIS)
 ```
@@ -43,14 +44,20 @@ by `apps/desktop/scripts/run-vitest.mjs`.
 
 ## Current state
 
-**Phase 1, Milestone 1 is complete and verified:** project setup, the full
-SQLite schema with forward-only migrations, append-only triggers, the integrity
-checker, PIN authentication with roles and a permission matrix enforced in the
-main process, the audit log, the sync outbox, settings, the first-run wizard,
-Arabic/French UI, and the licence/trial plumbing.
+**Phase 1, Milestones 1 and 2 are complete and verified.**
 
-Verified by: `npm run lint` clean, `npm run typecheck` clean, **205 tests
-passing** (92 shared + 113 desktop), `npm run build` succeeding, and a
+- **M1:** project setup, the full SQLite schema with forward-only migrations,
+  append-only triggers, the integrity checker, PIN authentication with roles and
+  a permission matrix enforced in the main process, the audit log, the sync
+  outbox, settings, the first-run wizard, Arabic/French UI, licence/trial plumbing.
+- **M2:** products and categories, several barcodes per product (carton = 12
+  pieces), indexed Arabic-aware search (about 3 ms median at 20 000 products),
+  the stock ledger with batches and expiry dates, receiving, adjustments, waste,
+  stock-take with variances, stock alerts, cost prices hidden from users without
+  the right, and import from Excel/CSV with a preview and a per-row error report.
+
+Verified by: `npm run lint` clean, `npm run typecheck` clean, **356 tests
+passing** (110 shared + 246 desktop), `npm run build` succeeding, and a
 Playwright smoke test that drives the real built application end to end.
 
 See `docs/architecture.md` for the milestone table.

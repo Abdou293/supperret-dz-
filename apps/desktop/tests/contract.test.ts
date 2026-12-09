@@ -129,3 +129,35 @@ describe('permission list', () => {
     }
   });
 });
+
+describe('message keys the main process can raise', () => {
+  it('all exist in both languages (no raw key ever reaches a cashier)', async () => {
+    const { readdirSync, readFileSync, statSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const walk = (dir: string): string[] =>
+      readdirSync(dir).flatMap((name) => {
+        const full = join(dir, name);
+        return statSync(full).isDirectory() ? walk(full) : name.endsWith('.ts') ? [full] : [];
+      });
+    const used = new Set<string>();
+    for (const file of walk(join(__dirname, '..', 'src', 'main'))) {
+      const text = readFileSync(file, 'utf8');
+      for (const m of text.matchAll(/(?:fail\(|messageKey: )'([a-zA-Z_]+\.[a-zA-Z_.]+)'/g)) used.add(m[1] ?? '');
+    }
+    expect(used.size).toBeGreaterThan(30);
+    const missing = [...used].filter((k) => !arKeys.has(k) || !frKeys.has(k));
+    expect(missing).toEqual([]);
+  });
+
+  it('cover every import issue and warning code the importer can emit', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const text = readFileSync(join(__dirname, '..', 'src', 'main', 'services', 'import.service.ts'), 'utf8');
+    const issues = new Set([...text.matchAll(/\bfail\('([a-z_]+)'/g)].map((m) => m[1] ?? ''));
+    const warnings = new Set([...text.matchAll(/\bwarn\('([a-z_]+)'/g)].map((m) => m[1] ?? ''));
+    expect(issues.size).toBeGreaterThan(10);
+    expect(warnings.size).toBeGreaterThanOrEqual(4);
+    for (const code of issues) expect(arKeys.has(`import.issue.${code}`) && frKeys.has(`import.issue.${code}`), `issue ${code}`).toBe(true);
+    for (const code of warnings) expect(arKeys.has(`import.warning.${code}`) && frKeys.has(`import.warning.${code}`), `warning ${code}`).toBe(true);
+  });
+});

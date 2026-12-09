@@ -1,5 +1,5 @@
 import type { ChangeEvent, ReactNode } from 'react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../store/app.store.js';
 
@@ -218,11 +218,13 @@ export function Modal({
   children,
   onClose,
   footer,
+  size = 'md',
 }: {
   title: string;
   children: ReactNode;
   onClose: () => void;
   footer?: ReactNode;
+  size?: 'md' | 'lg' | 'xl';
 }): ReactNode {
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -234,7 +236,7 @@ export function Modal({
 
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal" role="dialog" aria-modal="true" aria-label={title}>
+      <div className={size === 'md' ? 'modal' : `modal modal-${size}`} role="dialog" aria-modal="true" aria-label={title}>
         <div className="card-header">
           <h3>{title}</h3>
         </div>
@@ -296,4 +298,128 @@ export function LanguageSwitch(): ReactNode {
 export function Avatar({ name }: { name: string }): ReactNode {
   const initial = Array.from(name.trim())[0] ?? '؟';
   return <span className="avatar" aria-hidden="true">{initial}</span>;
+}
+
+/** A row of tabs. Keyboard: arrows move, the panel is whatever the caller renders. */
+export function Tabs<T extends string>({
+  value,
+  options,
+  onChange,
+}: {
+  value: T;
+  options: { value: T; label: string; badge?: number }[];
+  onChange: (value: T) => void;
+}): ReactNode {
+  return (
+    <div className="tabs" role="tablist">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          role="tab"
+          className="tab"
+          aria-selected={o.value === value}
+          onClick={() => onChange(o.value)}
+        >
+          {o.label}
+          {o.badge !== undefined && o.badge > 0 && <span className="tab-badge">{o.badge}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** "Are you sure?" — used before anything that cannot be undone. */
+export function ConfirmModal({
+  title,
+  message,
+  confirmLabel,
+  danger = false,
+  busy = false,
+  onConfirm,
+  onClose,
+}: {
+  title: string;
+  message: ReactNode;
+  confirmLabel: string;
+  danger?: boolean;
+  busy?: boolean;
+  onConfirm: () => void;
+  onClose: () => void;
+}): ReactNode {
+  const { t } = useTranslation();
+  return (
+    <Modal
+      title={title}
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose} disabled={busy}>
+            {t('app.cancel')}
+          </Button>
+          <Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm} disabled={busy}>
+            {confirmLabel}
+          </Button>
+        </>
+      }
+    >
+      <p>{message}</p>
+    </Modal>
+  );
+}
+
+/** A "More ▾" menu for the less common actions of a table row. Closes on outside click and Escape. */
+export function ActionMenu({
+  label,
+  items,
+}: {
+  label: string;
+  items: { label: string; onSelect: () => void; danger?: boolean }[];
+}): ReactNode {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent): void => {
+      if (ref.current !== null && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  if (items.length === 0) return null;
+  return (
+    <div className="menu" ref={ref}>
+      <Button size="sm" variant="ghost" onClick={() => setOpen((o) => !o)}>
+        {label} ▾
+      </Button>
+      {open && (
+        <div className="menu-panel" role="menu">
+          {items.map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              role="menuitem"
+              className="menu-item"
+              data-danger={item.danger === true}
+              onClick={() => {
+                setOpen(false);
+                item.onSelect();
+              }}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }

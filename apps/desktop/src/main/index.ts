@@ -1,5 +1,6 @@
-import { join } from 'node:path';
-import { app, BrowserWindow, ipcMain, shell, type BrowserWindowConstructorOptions } from 'electron';
+import { writeFile } from 'node:fs/promises';
+import { basename, extname, join } from 'node:path';
+import { app, BrowserWindow, dialog, ipcMain, shell, type BrowserWindowConstructorOptions } from 'electron';
 import { AppRuntime, type PlatformAdapter } from './app-runtime.js';
 import { registerIpc } from './ipc/register.js';
 import type { EventName, EventPayloads } from '../preload/api.js';
@@ -26,6 +27,20 @@ function platformAdapter(): PlatformAdapter {
     openPath: async (path: string) => {
       const error = await shell.openPath(path);
       return error === '';
+    },
+    saveFile: async ({ suggestedName, bytes, defaultDir }) => {
+      const ext = extname(suggestedName).replace('.', '').toLowerCase();
+      const options = {
+        defaultPath: join(defaultDir, basename(suggestedName)),
+        filters: ext === '' ? [] : [{ name: ext.toUpperCase(), extensions: [ext] }],
+      };
+      const choice =
+        mainWindow !== null && !mainWindow.isDestroyed()
+          ? await dialog.showSaveDialog(mainWindow, options)
+          : await dialog.showSaveDialog(options);
+      if (choice.canceled || choice.filePath === '') return { savedAs: null };
+      await writeFile(choice.filePath, bytes);
+      return { savedAs: choice.filePath };
     },
     emit: <E extends EventName>(event: E, payload: EventPayloads[E]) => {
       if (mainWindow !== null && !mainWindow.isDestroyed()) {

@@ -240,6 +240,8 @@ describe('derived caches', () => {
          VALUES (?, ?, ?, 'أرز', 'ارز', ?, ?)`,
       )
       .run(productId, ctx.storeId, ctx.deviceId, now, now);
+    // A catalogue product always has search tokens; the integrity check now insists on it.
+    ctx.db.prepare('INSERT INTO product_search_tokens (product_id, store_id, token) VALUES (?, ?, ?)').run(productId, ctx.storeId, 'ارز');
     const addMovement = ctx.db.prepare(
       `INSERT INTO stock_movements (id, store_id, device_id, product_id, movement_type, qty_thousandths, occurred_at, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,

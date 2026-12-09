@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanText, hasArabic, matchesSearch, normalizeSearch, searchTokens, truncate } from '../src/text.js';
+import { cleanText, hasArabic, matchesSearch, normalizeSearch, searchTokens, stripArabicArticle, truncate } from '../src/text.js';
 
 describe('normalizeSearch', () => {
   it('strips Arabic diacritics', () => {
@@ -77,5 +77,23 @@ describe('misc helpers', () => {
   it('truncates on grapheme boundaries', () => {
     expect(truncate('abcdef', 4)).toBe('abc…');
     expect(truncate('abc', 4)).toBe('abc');
+  });
+});
+
+
+describe('stripArabicArticle', () => {
+  it('removes ال and glued prepositions', () => {
+    expect(stripArabicArticle('السكر')).toBe('سكر');
+    expect(stripArabicArticle('بالحليب')).toBe('حليب');
+    expect(stripArabicArticle('والزيت')).toBe('زيت');
+    expect(stripArabicArticle('للاطفال')).toBe('اطفال');
+  });
+
+  it('leaves bare words, short remainders and non-Arabic alone', () => {
+    expect(stripArabicArticle('سكر')).toBe('سكر');
+    expect(stripArabicArticle('ال')).toBe('ال');
+    expect(stripArabicArticle('الم')).toBe('الم'); // would leave a single letter
+    expect(stripArabicArticle('alpha')).toBe('alpha');
+    expect(stripArabicArticle('لبن')).toBe('لبن'); // starts with ل but no article
   });
 });

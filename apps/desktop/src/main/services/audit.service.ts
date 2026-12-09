@@ -34,11 +34,20 @@ export const AUDIT_ACTIONS = {
   expiredSold: 'sale.expired_item',
 
   // Catalogue and stock
+  productCreated: 'product.created',
+  productUpdated: 'product.updated',
   priceChanged: 'product.price_changed',
   productDeleted: 'product.deleted',
+  productsImported: 'product.imported',
+  categoryCreated: 'category.created',
+  categoryUpdated: 'category.updated',
+  categoryDeleted: 'category.deleted',
+  stockReceived: 'stock.received',
   stockAdjusted: 'stock.adjusted',
   wasteRecorded: 'stock.waste',
+  stocktakeStarted: 'stock.stocktake_started',
   stocktakeApplied: 'stock.stocktake_applied',
+  stocktakeCancelled: 'stock.stocktake_cancelled',
 
   // Partners
   creditLimitChanged: 'customer.credit_limit_changed',

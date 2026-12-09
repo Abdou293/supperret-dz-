@@ -20,6 +20,7 @@ function start(events: { event: string; payload: unknown }[] = []): AppRuntime {
   dir = mkdtempSync(join(tmpdir(), 'gpos-ipc-'));
   const platform: PlatformAdapter = {
     openPath: async () => true,
+    saveFile: async () => ({ savedAs: null }),
     emit: (event, payload) => {
       events.push({ event, payload });
     },

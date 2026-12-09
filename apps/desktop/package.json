@@ -15,12 +15,13 @@
     "typecheck": "tsc -p tsconfig.node.json --noEmit && tsc -p tsconfig.web.json --noEmit",
     "test": "node scripts/run-vitest.mjs run",
     "test:watch": "node scripts/run-vitest.mjs",
-    "seed": "node --experimental-strip-types scripts/seed.ts",
+    "seed": "node scripts/seed.mjs",
     "smoke": "npm run build && node scripts/smoke.mjs"
   },
   "dependencies": {
     "@grocerypos/shared": "*",
-    "better-sqlite3": "^12.11.1"
+    "better-sqlite3": "^12.11.1",
+    "fflate": "^0.8.4"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.13",

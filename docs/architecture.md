@@ -105,6 +105,32 @@ the start-up integrity check compares the two and repairs a mismatch
 automatically. The same holds for `customers.balance_centimes` /
 `customer_ledger` and the supplier pair.
 
+**Derived caches are repaired, never trusted.** Besides `product_stock`, the
+`product_batches.qty_thousandths` cache and the search index (`product_search_tokens`)
+are derived data. `checkIntegrity` verifies all of them at start-up and
+`repairDerivedData` rebuilds them from the ledger / catalogue. These caches are
+**not synced** (the cloud recomputes them from the synced ledger rows), which
+keeps sync payloads small.
+
+### Catalogue, search and import (P1-M2)
+
+- **Search.** One row per word in `product_search_tokens`, indexed on
+  `(store_id, token, product_id)`. A query is normalised (Arabic letter forms,
+  diacritics, the definite article «ال» and the prefixes «بال/لل/وال») and answered with
+  prefix range scans; the longest word drives, the others are `EXISTS` probes.
+  Measured at 20 000 products: median 2.6 ms, worst 11 ms (spec: under 100 ms).
+- **Stock-take** records the system quantity at count time and applies the
+  *variance* as a ledger adjustment, so sales made after counting are not lost.
+- **Costs.** Cost fields are `null` in every response unless the caller holds
+  `product.view_cost`; the redaction happens in the main process, not the UI.
+- **Import** is parse → preview → commit. The file lives in memory only
+  (`ImportSessions`), the commit is one transaction, bad rows are skipped and
+  reported with their Excel line number. `.xlsx` is read and written by a small
+  hardened reader on `fflate` (no SheetJS, which has open advisories), with
+  zip-bomb limits; `.xls` is refused with a message to re-save as xlsx.
+- **Performance.** `openDatabase` memoises `prepare()` per SQL text, which took a
+  20 000-row import from 9.0 s to 3.0 s.
+
 ### The sync outbox
 
 Every change to a synced table writes one `sync_outbox` row **inside the same
@@ -178,8 +204,8 @@ The full threat model is in [`threat-model.md`](./threat-model.md).
 | Milestone | Scope | State |
 |---|---|---|
 | **P1-M1** | monorepo, DB + migrations, i18n, login/roles, audit | ✅ done |
-| P1-M2 | products, categories, stock ledger, CSV import | next |
-| P1-M3 | POS, barcode scanner, payments, shifts | |
+| **P1-M2** | products, categories, stock ledger, stock-take, CSV/Excel import | ✅ done |
+| P1-M3 | POS, barcode scanner, payments, shifts | next |
 | P1-M4 | receipt + label printing, cash drawer | |
 | P1-M5 | purchases, suppliers, customer credit | |
 | P1-M6 | reports, dashboard, backups | |

@@ -58,6 +58,8 @@ Rules that are already enforced in code and covered by tests:
   `pin_algo`, `pin_params`, `failed_attempts`, `locked_until` from `users`, and
   the base64 logo from `stores`. A PIN hash can never leave the building — there
   is a test that asserts the hash does not appear in any outbox payload.
+- **Derived caches are not queued** (`product_stock`, and the batch/partner
+  balance columns): they are recomputed from the ledger rows that ARE synced.
 - **Local-only tables are not queued at all** (`held_carts`, `settings`,
   `app_meta`, `counters`, `sync_outbox`, `sync_state`, `schema_migrations`).
 

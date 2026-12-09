@@ -1,6 +1,6 @@
 import { AppError, type AuthSession, type LicenseStatus, type SyncStatus } from '@grocerypos/shared';
 import { closeDatabase, openDatabase, type SqliteDb } from './db/connection.js';
-import { checkIntegrity, rebuildBalanceCaches, rebuildStockCache } from './db/integrity.js';
+import { checkIntegrity, isRepairable, repairDerivedData } from './db/integrity.js';
 import { appPaths, ensureAppDirs, resolveDataDir, type AppPaths } from './runtime/paths.js';
 import { createLogger, type Logger } from './runtime/logger.js';
 import { ensureDeviceId, getMeta, META_KEYS, setMeta } from './services/meta.service.js';
@@ -9,6 +9,7 @@ import { readStore } from './services/store.service.js';
 import { currentLicense } from './services/license.service.js';
 import { outboxCounts } from './services/outbox.service.js';
 import { AUDIT_ACTIONS, writeAudit } from './services/audit.service.js';
+import { ImportSessions } from './services/import.service.js';
 import { computeMachineId } from './security/machine-id.js';
 import type { AppContext } from './services/context.js';
 import type { EventName, EventPayloads } from '../preload/api.js';
@@ -23,6 +24,11 @@ import type { EventName, EventPayloads } from '../preload/api.js';
 export interface PlatformAdapter {
   /** Opens a folder in the OS file manager. */
   openPath: (path: string) => Promise<boolean>;
+  /**
+   * Asks the user WHERE to save a file (native dialog) and writes it there.
+   * The renderer never supplies a path: it can only offer bytes and a name.
+   */
+  saveFile: (request: { suggestedName: string; bytes: Uint8Array; defaultDir: string }) => Promise<{ savedAs: string | null }>;
   /** Pushes a one-way event to the renderer. */
   emit: <E extends EventName>(event: E, payload: EventPayloads[E]) => void;
 }
@@ -31,6 +37,7 @@ export interface PlatformAdapter {
 export function nullPlatform(): PlatformAdapter {
   return {
     openPath: async () => false,
+    saveFile: async () => ({ savedAs: null }),
     emit: () => {},
   };
 }
@@ -52,6 +59,8 @@ export class AppRuntime {
   readonly platform: PlatformAdapter;
   readonly ctx: AppContext;
   readonly startupIntegrityOk: boolean;
+  /** Files being imported (held in memory between "choose file" and "import"). */
+  readonly imports = new ImportSessions();
 
   private session: AuthSession | null = null;
 
@@ -130,16 +139,17 @@ export class AppRuntime {
         problems: report.problems.length,
         stockMismatches: report.stockMismatches.length,
         balanceMismatches: report.balanceMismatches.length,
+        batchMismatches: report.batchMismatches.length,
+        catalogGaps: report.catalogGaps,
       });
-      if (report.problems.length === 0) {
+      if (isRepairable(report)) {
         // Only the derived caches are wrong: rebuild them from the ledgers.
-        const stock = rebuildStockCache(db);
-        const balances = rebuildBalanceCaches(db);
-        log.info('derived caches rebuilt', { stock, ...balances });
+        const repaired = repairDerivedData(db);
+        log.info('derived caches rebuilt', { ...repaired });
         if (store !== null) {
           writeAudit(ctx, {
             action: AUDIT_ACTIONS.databaseRepaired,
-            metadata: { stockRows: stock, ...balances, trigger: 'startup' },
+            metadata: { ...repaired, trigger: 'startup' },
           });
         }
       } else if (store !== null) {
@@ -204,6 +214,7 @@ export class AppRuntime {
 
   /** Flushes and closes everything. Records a CLEAN shutdown marker. */
   shutdown(): void {
+    this.imports.clear();
     try {
       const now = new Date().toISOString();
       setMeta(this.db, META_KEYS.lastCleanShutdownAt, now, now);

@@ -15,7 +15,13 @@ import type { SqliteDb } from '../db/connection.js';
 
 export type OutboxOp = 'insert' | 'update' | 'delete';
 
-/** Tables whose rows go to the cloud. Anything else stays on the machine. */
+/**
+ * Tables whose rows go to the cloud. Anything else stays on the machine.
+ *
+ * DERIVED CACHES ARE NOT SYNCED (`product_stock`, balance columns): the cloud
+ * recomputes them from the ledgers it receives. Sending both would double the
+ * traffic of every sale line for no information.
+ */
 export const SYNCED_TABLES = [
   'stores',
   'users',
@@ -23,7 +29,6 @@ export const SYNCED_TABLES = [
   'products',
   'product_barcodes',
   'product_batches',
-  'product_stock',
   'stock_movements',
   'suppliers',
   'supplier_ledger',

@@ -62,6 +62,22 @@ export function normalizeSearch(input: string): string {
 }
 
 /**
+ * Removes the Arabic definite article (and the one-letter prepositions glued to
+ * it) from an ALREADY-NORMALISED word: السكر → سكر, بالحليب → حليب,
+ * للأطفال → اطفال. Returns the word unchanged when stripping would leave fewer
+ * than two letters, or when it is not Arabic.
+ *
+ * Why: shopkeepers type the bare word ("سكر") while product names are written
+ * with the article ("السكر"). Both the search index and the query are reduced
+ * the same way, so either spelling finds the product.
+ */
+export function stripArabicArticle(word: string): string {
+  if (!hasArabic(word)) return word;
+  const stripped = word.replace(/^(?:[وفبكل]?ال|لل)/, '');
+  return stripped.length >= 2 ? stripped : word;
+}
+
+/**
  * Builds the prefix-match tokens for a query.
  * "حليب كان" -> ["حليب", "كان"] — every token must match somewhere.
  */

@@ -6,7 +6,6 @@
 
 import type { Role, Permission } from './permissions.js';
 import type { Timestamp } from './time.js';
-import type { UnitCode } from './quantity.js';
 
 /** Columns every synced table carries (global data rules, §3). */
 export interface BaseRow {
@@ -157,32 +156,6 @@ export interface AppBootstrap {
   userCount: number;
   dbPath: string;
   dataDir: string;
-}
-
-/** A product as the till sees it. */
-export interface Product {
-  id: string;
-  storeId: string;
-  sku: string | null;
-  nameAr: string;
-  nameFr: string | null;
-  categoryId: string | null;
-  unit: UnitCode;
-  unitsPerPack: number;
-  costCentimes: number;
-  avgCostCentimes: number;
-  priceCentimes: number;
-  wholesalePriceCentimes: number | null;
-  taxBp: number;
-  minStockThousandths: number;
-  trackStock: boolean;
-  active: boolean;
-  imagePath: string | null;
-  barcodes: string[];
-  /** Cached quantity, always rebuildable from `stock_movements`. */
-  stockThousandths: number;
-  createdAt: Timestamp;
-  updatedAt: Timestamp;
 }
 
 /** Why stock moved. Append-only ledger (§3). */

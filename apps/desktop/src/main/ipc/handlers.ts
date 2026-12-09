@@ -1,5 +1,20 @@
-import { AppError, type IpcResult } from '@grocerypos/shared';
+import { AppError, toCsv, type AuthSession, type IpcResult, type Permission } from '@grocerypos/shared';
 import { serializeError } from '@grocerypos/shared';
+import { deleteCategory, listCategories, saveCategory } from '../services/categories.service.js';
+import { findByBarcode, getProduct, listProducts, searchProducts } from '../services/product-queries.js';
+import { createProduct, deleteProduct, updateProduct } from '../services/products.service.js';
+import { adjustStock, receiveStock, recordWaste, stockAlerts, stockCard } from '../services/stock.service.js';
+import {
+  applyStocktake,
+  cancelStocktake,
+  clearCount,
+  countProduct,
+  getStocktake,
+  listStocktakes,
+  startStocktake,
+} from '../services/stocktake.service.js';
+import { commitImport, importTemplateRows, parseImportFile, previewImport } from '../services/import.service.js';
+import { writeXlsx } from '../files/xlsx.js';
 import { checkIntegrity } from '../db/integrity.js';
 import { readSettings, writeSettings } from '../services/settings.service.js';
 import { completeFirstRun, readStore, updateStore } from '../services/store.service.js';
@@ -25,6 +40,28 @@ export type Handler<K extends Channel> = (
   app: AppRuntime,
   payload: RequestOf<K>,
 ) => ResponseOf<K> | Promise<ResponseOf<K>>;
+
+const MAX_SAVE_BYTES = 64 * 1024 * 1024;
+
+/** The caller as the services want it, for audit trails. */
+function actorOf(session: AuthSession): { userId: string; userName: string } {
+  return { userId: session.userId, userName: session.userName };
+}
+
+/** Cost prices are hidden from anyone without `product.view_cost`, in every response. */
+function mayViewCost(session: AuthSession): boolean {
+  return session.permissions.includes('product.view_cost');
+}
+
+/** Passes when the session holds AT LEAST ONE of the permissions (the till reads products without `product.view`). */
+function requireAny(session: AuthSession | null, permissions: readonly Permission[]): AuthSession {
+  if (session !== null && permissions.some((p) => session.permissions.includes(p))) return session;
+  // Delegates to the standard error (not authenticated / permission denied) using the first one.
+  return requirePermission(session, permissions[0] as Permission);
+}
+
+/** Product reads are open to anyone who can look at the catalogue OR ring up a sale. */
+const READ_PRODUCTS: readonly Permission[] = ['product.view', 'pos.sell'];
 
 export type HandlerMap = { [K in Channel]: Handler<K> };
 
@@ -160,6 +197,192 @@ export const handlers: HandlerMap = {
   'audit:count': (app, query) => {
     requirePermission(app.currentSession(), 'report.audit');
     return countAudit(app.db, app.requireStore(), query ?? {});
+  },
+
+  'categories:list': (app) => {
+    requireAny(app.currentSession(), READ_PRODUCTS);
+    return listCategories(app.ctx);
+  },
+
+  'categories:save': (app, input) => {
+    const session = requirePermission(app.currentSession(), 'product.edit');
+    return saveCategory(app.ctx, input, actorOf(session));
+  },
+
+  'categories:delete': (app, { id }) => {
+    const session = requirePermission(app.currentSession(), 'product.edit');
+    return deleteCategory(app.ctx, id, actorOf(session));
+  },
+
+  'products:search': (app, input) => {
+    const session = requireAny(app.currentSession(), READ_PRODUCTS);
+    return searchProducts(app.ctx, input.query, {
+      limit: input.limit,
+      includeInactive: input.includeInactive,
+      categoryId: input.categoryId,
+      canViewCost: mayViewCost(session),
+    });
+  },
+
+  'products:list': (app, filter) => {
+    const session = requireAny(app.currentSession(), READ_PRODUCTS);
+    return listProducts(app.ctx, filter ?? {}, mayViewCost(session));
+  },
+
+  'products:get': (app, { id }) => {
+    const session = requireAny(app.currentSession(), READ_PRODUCTS);
+    return getProduct(app.ctx, id, mayViewCost(session));
+  },
+
+  'products:byBarcode': (app, { barcode }) => {
+    const session = requireAny(app.currentSession(), READ_PRODUCTS);
+    return findByBarcode(app.ctx, barcode, mayViewCost(session));
+  },
+
+  'products:create': (app, { product, opening }) => {
+    const session = requirePermission(app.currentSession(), 'product.create');
+    // Setting a first quantity is a stock operation in its own right.
+    if (opening !== undefined && opening !== null) requirePermission(session, 'stock.receive');
+    const created = createProduct(app.ctx, product, { opening, actor: actorOf(session) });
+    return mayViewCost(session) ? created : getProduct(app.ctx, created.id, false);
+  },
+
+  'products:update': (app, { id, patch }) => {
+    const session = requirePermission(app.currentSession(), 'product.edit');
+    const updated = updateProduct(app.ctx, id, patch, {
+      actor: actorOf(session),
+      canEditPrice: session.permissions.includes('product.edit_price'),
+    });
+    return mayViewCost(session) ? updated : getProduct(app.ctx, id, false);
+  },
+
+  'products:delete': (app, { id }) => {
+    const session = requirePermission(app.currentSession(), 'product.delete');
+    deleteProduct(app.ctx, id, actorOf(session));
+    return { ok: true };
+  },
+
+  'stock:receive': (app, input) => {
+    const session = requirePermission(app.currentSession(), 'stock.receive');
+    const { balanceThousandths } = receiveStock(app.ctx, input, actorOf(session));
+    return { balanceThousandths };
+  },
+
+  'stock:adjust': (app, input) => {
+    const session = requirePermission(app.currentSession(), 'stock.adjust');
+    const { balanceThousandths } = adjustStock(app.ctx, input, actorOf(session));
+    return { balanceThousandths };
+  },
+
+  'stock:waste': (app, input) => {
+    const session = requirePermission(app.currentSession(), 'stock.waste');
+    const { balanceThousandths } = recordWaste(app.ctx, input, actorOf(session));
+    return { balanceThousandths };
+  },
+
+  'stock:card': (app, input) => {
+    const session = requirePermission(app.currentSession(), 'stock.view');
+    return stockCard(app.ctx, input.productId, {
+      limit: input.limit,
+      offset: input.offset,
+      canViewCost: mayViewCost(session),
+    });
+  },
+
+  'stock:alerts': (app, input) => {
+    requirePermission(app.currentSession(), 'stock.view');
+    return stockAlerts(app.ctx, { limit: input?.limit });
+  },
+
+  'stocktake:list': (app) => {
+    const session = requirePermission(app.currentSession(), 'stock.stocktake');
+    return listStocktakes(app.ctx, mayViewCost(session));
+  },
+
+  'stocktake:start': (app, input) => {
+    const session = requirePermission(app.currentSession(), 'stock.stocktake');
+    return startStocktake(app.ctx, input, actorOf(session));
+  },
+
+  'stocktake:get': (app, { id }) => {
+    const session = requirePermission(app.currentSession(), 'stock.stocktake');
+    return getStocktake(app.ctx, id, mayViewCost(session));
+  },
+
+  'stocktake:count': (app, input) => {
+    requirePermission(app.currentSession(), 'stock.stocktake');
+    return countProduct(app.ctx, input);
+  },
+
+  'stocktake:clear': (app, { stocktakeId, productId }) => {
+    requirePermission(app.currentSession(), 'stock.stocktake');
+    clearCount(app.ctx, stocktakeId, productId);
+    return { ok: true };
+  },
+
+  'stocktake:apply': (app, { id }) => {
+    // Applying changes stock levels, so it needs the adjust right too, not just permission to count.
+    const session = requirePermission(app.currentSession(), 'stock.stocktake');
+    requirePermission(session, 'stock.adjust');
+    const result = applyStocktake(app.ctx, id, actorOf(session));
+    return { ...result, netValueCentimes: mayViewCost(session) ? result.netValueCentimes : null };
+  },
+
+  'stocktake:cancel': (app, { id }) => {
+    const session = requirePermission(app.currentSession(), 'stock.stocktake');
+    cancelStocktake(app.ctx, id, actorOf(session));
+    return { ok: true };
+  },
+
+  'import:parse': (app, input) => {
+    requirePermission(app.currentSession(), 'product.import');
+    app.requireStore();
+    return parseImportFile(app.imports, { fileName: input.fileName, bytes: input.bytes });
+  },
+
+  'import:preview': (app, input) => {
+    requirePermission(app.currentSession(), 'product.import');
+    return previewImport(app.ctx, app.imports, input);
+  },
+
+  'import:commit': (app, input) => {
+    const session = requirePermission(app.currentSession(), 'product.import');
+    return commitImport(app.ctx, app.imports, input, actorOf(session), {
+      canEditPrice: session.permissions.includes('product.edit_price'),
+    });
+  },
+
+  'import:drop': (app, { parseId }) => {
+    requirePermission(app.currentSession(), 'product.import');
+    app.imports.drop(parseId);
+    return { ok: true };
+  },
+
+  'import:template': (app, { format }) => {
+    requirePermission(app.currentSession(), 'product.import');
+    const rows = importTemplateRows();
+    if (format === 'xlsx') {
+      return {
+        fileName: 'products-template.xlsx',
+        bytes: writeXlsx(rows, { sheetName: 'products', rtl: true, header: true, textColumns: [0] }),
+      };
+    }
+    return { fileName: 'products-template.csv', bytes: new TextEncoder().encode(toCsv(rows)) };
+  },
+
+  'files:saveAs': async (app, input) => {
+    // Any logged-in user may export what they can already see; the dialog is the user's own choice of location.
+    const session = app.currentSession();
+    if (session === null) requirePermission(session, 'report.export');
+    if (!(input.bytes instanceof Uint8Array) || input.bytes.byteLength > MAX_SAVE_BYTES) {
+      throw new AppError('VALIDATION', 'file too large to save', { messageKey: 'errors.file_too_large' });
+    }
+    const { savedAs } = await app.platform.saveFile({
+      suggestedName: input.suggestedName,
+      bytes: input.bytes,
+      defaultDir: app.paths.exportsDir,
+    });
+    return { saved: savedAs !== null, fileName: savedAs === null ? null : (savedAs.split(/[\\/]/).pop() ?? null) };
   },
 
   'license:status': (app) => app.licenseStatus(),

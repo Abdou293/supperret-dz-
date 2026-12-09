@@ -1,5 +1,8 @@
 import type { ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { StockAlertSummary } from '@grocerypos/shared';
+import { tryCall } from '../lib/api.js';
 import { useAppStore, useFormatContext } from '../store/app.store.js';
 import { formatMoney } from '../lib/format.js';
 import { Badge, Banner, Button, Card } from '../components/ui.jsx';
@@ -18,6 +21,22 @@ export function HomeScreen(): ReactNode {
   const license = useAppStore((s) => s.license);
   const store = useAppStore((s) => s.store);
   const navigate = useAppStore((s) => s.navigate);
+  const canSeeStock = session?.permissions.includes('stock.view') === true;
+  const [alerts, setAlerts] = useState<StockAlertSummary | null>(null);
+
+  useEffect(() => {
+    if (!canSeeStock) return;
+    let cancelled = false;
+    void (async () => {
+      const r = await tryCall('stock:alerts', { limit: 1 });
+      if (!cancelled && r.ok) setAlerts(r.data);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [canSeeStock]);
+
+  const alertTotal = alerts === null ? 0 : Object.values(alerts.counts).reduce((a, b) => a + b, 0);
 
   return (
     <div className="stack">
@@ -57,14 +76,41 @@ export function HomeScreen(): ReactNode {
         </Card>
       </div>
 
+      {canSeeStock && alerts !== null && (
+        <Card
+          title={t('home.stockAlerts')}
+          action={
+            <Button size="sm" onClick={() => navigate('stock')}>
+              {t('nav.stock')}
+            </Button>
+          }
+        >
+          {alertTotal === 0 ? (
+            <Banner tone="ok">{t('home.stockAlertsNone')}</Banner>
+          ) : (
+            <div className="row wrap">
+              {(['expired', 'expiring', 'negative', 'out', 'low'] as const)
+                .filter((k) => alerts.counts[k] > 0)
+                .map((k) => (
+                  <Badge key={k} tone={k === 'expiring' || k === 'low' ? 'warn' : 'danger'}>
+                    {t(`stock.kind.${k}`)}: {alerts.counts[k]}
+                  </Badge>
+                ))}
+            </div>
+          )}
+        </Card>
+      )}
+
       <Card title={t('home.quickActions')}>
         <div className="row wrap">
           <Button variant="primary" size="lg" disabled title={t('home.comingSoon')}>
             {t('nav.pos')}
           </Button>
-          <Button size="lg" disabled title={t('home.comingSoon')}>
-            {t('nav.products')}
-          </Button>
+          {session?.permissions.includes('product.view') === true && (
+            <Button size="lg" onClick={() => navigate('products')}>
+              {t('nav.products')}
+            </Button>
+          )}
           {session?.permissions.includes('user.manage') === true && (
             <Button size="lg" onClick={() => navigate('users')}>
               {t('nav.users')}
