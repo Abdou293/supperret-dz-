@@ -67,8 +67,8 @@ by `apps/desktop/scripts/run-vitest.mjs`.
   supplier accounts and payments (optionally from the cash drawer), customer
   accounts with credit limits, debt collection, write-offs and statements.
 
-Verified by: `npm run lint` clean, `npm run typecheck` clean, **435 tests
-passing** (157 shared + 278 desktop), `npm run build` succeeding, and a
+Verified by: `npm run lint` clean, `npm run typecheck` clean, **434 tests
+passing** (157 shared + 277 desktop), `npm run build` succeeding, and a
 Playwright smoke test that drives the real built application end to end.
 
 See `docs/architecture.md` for the milestone table.
