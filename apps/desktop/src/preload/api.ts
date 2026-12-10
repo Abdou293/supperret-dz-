@@ -20,6 +20,16 @@ import type {
   AuthSession,
   BarcodeHit,
   CashMovementInput,
+  CollectDebtInput,
+  CustomerDetail,
+  CustomerEdit,
+  PartnerStatement,
+  PurchaseDetail,
+  PurchaseInput,
+  PurchaseListItem,
+  SupplierInput,
+  SupplierPaymentInput,
+  SupplierSummary,
   CloseShiftInput,
   CustomerInput,
   CustomerSummary,
@@ -299,6 +309,19 @@ export interface ApiMap {
   'print:labels': { req: { items: { productId: string; copies: number }[]; widthMm: number; heightMm: number; preview?: boolean }; res: { html: string | null } };
   'print:test': { req: void; res: void };
   'drawer:open': { req: void; res: void };
+  'suppliers:list': { req: { query?: string; includeInactive?: boolean }; res: SupplierSummary[] };
+  'suppliers:save': { req: SupplierInput; res: SupplierSummary };
+  'suppliers:statement': { req: { id: string }; res: PartnerStatement<SupplierSummary> };
+  'suppliers:pay': { req: SupplierPaymentInput; res: SupplierSummary };
+  'purchases:create': { req: PurchaseInput; res: PurchaseDetail };
+  'purchases:list': { req: { supplierId?: string; limit?: number }; res: PurchaseListItem[] };
+  'purchases:get': { req: { id: string }; res: PurchaseDetail };
+  'customers:list': { req: { query?: string; debtOnly?: boolean; includeInactive?: boolean }; res: CustomerDetail[] };
+  'customers:update': { req: CustomerEdit; res: CustomerDetail };
+  'customers:creditLimit': { req: { id: string; limitCentimes: number }; res: CustomerDetail };
+  'customers:collect': { req: CollectDebtInput; res: CustomerDetail };
+  'customers:writeOff': { req: { id: string; amountCentimes: number; reason: string }; res: CustomerDetail };
+  'customers:statement': { req: { id: string }; res: PartnerStatement<CustomerDetail> };
   'pos:lookup': { req: { code: string }; res: PosLookup };
   'pos:quickPicks': { req: void; res: ProductListItem[] };
   'sales:finalize': { req: FinalizeSaleInput; res: SaleDetail };
@@ -384,6 +407,19 @@ export const CHANNELS = [
   'print:labels',
   'print:test',
   'drawer:open',
+  'suppliers:list',
+  'suppliers:save',
+  'suppliers:statement',
+  'suppliers:pay',
+  'purchases:create',
+  'purchases:list',
+  'purchases:get',
+  'customers:list',
+  'customers:update',
+  'customers:creditLimit',
+  'customers:collect',
+  'customers:writeOff',
+  'customers:statement',
   'pos:lookup',
   'pos:quickPicks',
   'sales:finalize',

@@ -22,3 +22,4 @@ export * from './scanner.js';
 export * from './pos.js';
 export * from './barcode-svg.js';
 export * from './receipt.js';
+export * from './partners.js';

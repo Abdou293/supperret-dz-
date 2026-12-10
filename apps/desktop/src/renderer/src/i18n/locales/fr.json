@@ -207,7 +207,13 @@
       "stock.received": "Réception de marchandise",
       "stock.stocktake_started": "Début d'inventaire",
       "stock.stocktake_cancelled": "Inventaire annulé",
-      "customer.created": "Client ajouté"
+      "customer.created": "Client ajouté",
+      "customer.updated": "Modification client",
+      "customer.debt_collected": "Encaissement dette client",
+      "supplier.created": "Création fournisseur",
+      "supplier.updated": "Modification fournisseur",
+      "supplier.paid": "Paiement fournisseur",
+      "purchase.created": "Facture d'achat"
     }
   },
   "settings": {
@@ -792,7 +798,22 @@
   "customers": {
     "error": {
       "phone_taken": "Un client avec ce téléphone existe déjà"
-    }
+    },
+    "add": "Nouveau client",
+    "empty": "Aucun client",
+    "debtOnly": "Débiteurs seulement",
+    "limit": "Plafond de crédit",
+    "limitHint": "0 = pas de crédit",
+    "owes": "Doit",
+    "noCredit": "Sans crédit",
+    "totalOwed": "Total des dettes : {{amount}}",
+    "collect": "Encaisser un versement",
+    "collectAmount": "Montant encaissé",
+    "method": "Mode de paiement",
+    "collected": "Versement enregistré",
+    "writeOff": "Abandonner la dette",
+    "writeOffAmount": "Montant abandonné",
+    "writtenOff": "Dette abandonnée"
   },
   "validation": {
     "invalid": "Données invalides"
@@ -836,6 +857,70 @@
       "too_many": "Trop d'étiquettes",
       "bad_size": "Format d'étiquette invalide",
       "drawer_disabled": "Le tiroir-caisse n'est pas activé dans les réglages"
+    }
+  },
+  "partners": {
+    "search": "Rechercher nom ou téléphone",
+    "statement": "Relevé de compte",
+    "address": "Adresse",
+    "note": "Note",
+    "active": "Actif",
+    "inactive": "Désactivé",
+    "date": "Date",
+    "type": "Type",
+    "amount": "Montant",
+    "balance": "Solde",
+    "noEntries": "Aucun mouvement",
+    "entry": {
+      "opening": "Solde initial",
+      "purchase": "Achat",
+      "payment": "Versement",
+      "return": "Retour",
+      "adjustment": "Ajustement",
+      "write_off": "Abandon de dette",
+      "credit_sale": "Vente à crédit",
+      "refund": "Remboursement"
+    },
+    "error": {
+      "bad_amount": "Montant invalide",
+      "overpay": "Le montant dépasse le solde dû"
+    }
+  },
+  "suppliers": {
+    "add": "Nouveau fournisseur",
+    "empty": "Aucun fournisseur",
+    "weOwe": "Nous devons",
+    "totalOwed": "Total dû aux fournisseurs : {{amount}}",
+    "pay": "Payer le fournisseur",
+    "payAmount": "Montant payé",
+    "fromDrawer": "Depuis le tiroir-caisse",
+    "paid": "Paiement enregistré",
+    "recentPurchases": "Derniers achats"
+  },
+  "purchases": {
+    "new": "Nouvel achat",
+    "empty": "Aucun achat pour le moment",
+    "supplier": "Fournisseur",
+    "noSupplier": "Sans fournisseur",
+    "invoice": "N° de facture",
+    "total": "Total",
+    "unpaid": "Reste à payer",
+    "paid": "Payé",
+    "paidNow": "Payé maintenant",
+    "unitCost": "Prix d'achat",
+    "batch": "Lot",
+    "expiry": "Date d'expiration",
+    "addProduct": "Ajouter un produit (nom ou code-barres)…",
+    "saved": "Achat n° {{no}} enregistré",
+    "error": {
+      "empty": "Ajoutez au moins un produit",
+      "bad_line": "Vérifiez la quantité et le prix sur chaque ligne",
+      "bad_date": "Date d'expiration invalide",
+      "discount_too_big": "Remise supérieure au total",
+      "overpaid": "Montant payé supérieur au total",
+      "supplier_required": "Choisissez un fournisseur pour enregistrer le reste en dette",
+      "nothing_paid": "Saisissez le montant payé",
+      "too_many_lines": "Trop de lignes"
     }
   }
 }

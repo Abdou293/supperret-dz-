@@ -26,7 +26,9 @@ import { lookupCode, quickPicks } from '../services/pos.service.js';
 import { finalizeSale, getSale, listSales, returnSale, voidSale } from '../services/sales.service.js';
 import { addCashMovement, closeShift, currentShift, getShiftSummary, listShifts, openShift } from '../services/shifts.service.js';
 import { discardCart, holdCart, listHeldCarts, resumeCart } from '../services/carts.service.js';
-import { createCustomer, searchCustomers } from '../services/customers.service.js';
+import { collectDebt, createCustomer, customerStatement, listCustomers, searchCustomers, setCreditLimit, updateCustomer, writeOffDebt } from '../services/customers.service.js';
+import { listSuppliers, paySupplier, saveSupplier, supplierStatement } from '../services/suppliers.service.js';
+import { createPurchase, getPurchase, listPurchases } from '../services/purchases.service.js';
 import type { AppRuntime } from '../app-runtime.js';
 import type { Channel, RequestOf, ResponseOf } from '../../preload/api.js';
 
@@ -415,6 +417,37 @@ export const handlers: HandlerMap = {
   'drawer:open': async (app) => {
     await openDrawer(app.ctx, app.platform, requirePermission(app.currentSession(), 'pos.open_drawer'));
   },
+  'suppliers:list': (app, input) => {
+    requirePermission(app.currentSession(), 'supplier.view');
+    return listSuppliers(app.ctx, input.query ?? '', input.includeInactive === true);
+  },
+  'suppliers:save': (app, input) => saveSupplier(app.ctx, input, requirePermission(app.currentSession(), 'supplier.manage')),
+  'suppliers:statement': (app, input) => {
+    requirePermission(app.currentSession(), 'supplier.view');
+    return supplierStatement(app.ctx, input.id);
+  },
+  'suppliers:pay': (app, input) => paySupplier(app.ctx, input, requirePermission(app.currentSession(), 'supplier.pay')),
+  'purchases:create': (app, input) => createPurchase(app.ctx, input, requirePermission(app.currentSession(), 'stock.receive')),
+  'purchases:list': (app, input) => {
+    requirePermission(app.currentSession(), 'stock.receive');
+    return listPurchases(app.ctx, input);
+  },
+  'purchases:get': (app, input) => {
+    requirePermission(app.currentSession(), 'stock.receive');
+    return getPurchase(app.ctx, input.id);
+  },
+  'customers:list': (app, input) => {
+    requirePermission(app.currentSession(), 'customer.view');
+    return listCustomers(app.ctx, input);
+  },
+  'customers:update': (app, input) => updateCustomer(app.ctx, input, requirePermission(app.currentSession(), 'customer.manage')),
+  'customers:creditLimit': (app, input) => setCreditLimit(app.ctx, input.id, input.limitCentimes, requirePermission(app.currentSession(), 'customer.set_credit_limit')),
+  'customers:collect': (app, input) => collectDebt(app.ctx, input, requirePermission(app.currentSession(), 'customer.collect_debt')),
+  'customers:writeOff': (app, input) => writeOffDebt(app.ctx, input.id, input.amountCentimes, input.reason, requirePermission(app.currentSession(), 'customer.set_credit_limit')),
+  'customers:statement': (app, input) => {
+    requirePermission(app.currentSession(), 'customer.view');
+    return customerStatement(app.ctx, input.id);
+  },
   'pos:lookup': (app, input) => {
     requirePermission(app.currentSession(), 'pos.sell');
     return lookupCode(app.ctx, input.code);
@@ -481,7 +514,8 @@ const WRITE_CHANNELS: ReadonlySet<Channel> = new Set<Channel>([
   'sales:finalize', 'sales:void', 'sales:return',
   'shifts:open', 'shifts:close', 'shifts:cash',
   'carts:hold', 'carts:resume', 'carts:discard',
-  'customers:create',
+  'customers:create', 'customers:update', 'customers:creditLimit', 'customers:collect', 'customers:writeOff',
+  'suppliers:save', 'suppliers:pay', 'purchases:create',
 ]);
 
 /** Runs a handler and wraps the outcome for the wire. Never throws. */

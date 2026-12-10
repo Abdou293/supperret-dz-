@@ -11,6 +11,9 @@ import { AuditScreen } from './screens/AuditScreen.jsx';
 import { SettingsScreen } from './screens/SettingsScreen.jsx';
 import { ProductsScreen } from './screens/ProductsScreen.jsx';
 import { PosScreen } from './screens/PosScreen.jsx';
+import { PurchasesScreen } from './screens/PurchasesScreen.jsx';
+import { CustomersScreen } from './screens/CustomersScreen.jsx';
+import { SuppliersScreen } from './screens/SuppliersScreen.jsx';
 import { StockScreen } from './screens/StockScreen.jsx';
 import { PlaceholderScreen } from './screens/PlaceholderScreen.jsx';
 
@@ -37,9 +40,9 @@ const NAV: NavEntry[] = [
   { route: 'pos', icon: '🧾', labelKey: 'nav.pos', permission: 'pos.sell', milestone: null },
   { route: 'products', icon: '📦', labelKey: 'nav.products', permission: 'product.view', milestone: null },
   { route: 'stock', icon: '📊', labelKey: 'nav.stock', permission: 'stock.view', milestone: null },
-  { route: 'purchases', icon: '🚚', labelKey: 'nav.purchases', permission: 'stock.receive', milestone: 'P1-M5' },
-  { route: 'customers', icon: '👥', labelKey: 'nav.customers', permission: 'customer.view', milestone: 'P1-M5' },
-  { route: 'suppliers', icon: '🏭', labelKey: 'nav.suppliers', permission: 'supplier.view', milestone: 'P1-M5' },
+  { route: 'purchases', icon: '🚚', labelKey: 'nav.purchases', permission: 'stock.receive', milestone: null },
+  { route: 'customers', icon: '👥', labelKey: 'nav.customers', permission: 'customer.view', milestone: null },
+  { route: 'suppliers', icon: '🏭', labelKey: 'nav.suppliers', permission: 'supplier.view', milestone: null },
   { route: 'reports', icon: '📈', labelKey: 'nav.reports', permission: 'report.sales', milestone: 'P1-M6' },
   { route: 'users', icon: '🔑', labelKey: 'nav.users', permission: 'user.view', milestone: null },
   { route: 'audit', icon: '🛡️', labelKey: 'nav.audit', permission: 'report.audit', milestone: null },
@@ -203,11 +206,11 @@ function ScreenFor({ route }: { route: Route }): ReactNode {
     case 'stock':
       return <StockScreen />;
     case 'purchases':
-      return <PlaceholderScreen titleKey="nav.purchases" milestone="P1-M5" />;
+      return <PurchasesScreen />;
     case 'customers':
-      return <PlaceholderScreen titleKey="nav.customers" milestone="P1-M5" />;
+      return <CustomersScreen />;
     case 'suppliers':
-      return <PlaceholderScreen titleKey="nav.suppliers" milestone="P1-M5" />;
+      return <SuppliersScreen />;
     case 'reports':
       return <PlaceholderScreen titleKey="nav.reports" milestone="P1-M6" />;
     default:

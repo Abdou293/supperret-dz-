@@ -297,6 +297,35 @@ try {
   await win.screenshot({ path: join(shots, '30-pos-shift-closed.png') });
   await win.getByRole('button', { name: 'تأكيد' }).click();
 
+  // --- Suppliers, purchases, customers (P1-M5) -------------------------
+  await win.getByRole('button', { name: 'الموردون' }).first().click();
+  await win.getByRole('button', { name: 'مورد جديد' }).click();
+  await win.locator('.modal input').first().fill('مورد الحليب');
+  await win.getByRole('button', { name: 'حفظ' }).click();
+  await win.waitForSelector('text=مورد الحليب');
+  await win.getByRole('button', { name: 'الشراء' }).first().click();
+  await win.getByRole('button', { name: 'فاتورة شراء جديدة' }).click();
+  await win.locator('.modal select').first().selectOption({ label: 'مورد الحليب' });
+  await win.locator('.modal input[placeholder*="أضف منتجًا"]').fill('حليب');
+  await win.waitForSelector('.pos-hit', { timeout: 10000 });
+  await win.locator('.pos-hit').first().click();
+  const pl = win.locator('[data-testid=purchase-line] input');
+  await pl.nth(0).fill('10');
+  await pl.nth(1).fill('50');
+  await win.waitForFunction(() => document.querySelector('[data-testid=purchase-total]')?.textContent?.includes('500') ?? false);
+  await win.screenshot({ path: join(shots, '31-purchase-new.png') });
+  await win.getByRole('button', { name: 'حفظ' }).click();
+  await win.waitForSelector('[data-testid=purchase-row]', { timeout: 10000 });
+  await win.screenshot({ path: join(shots, '32-purchases-list.png') });
+  await win.getByRole('button', { name: 'الموردون' }).first().click();
+  await win.locator('tbody tr', { hasText: 'مورد الحليب' }).getByRole('button', { name: 'كشف الحساب' }).click();
+  await win.waitForSelector('.modal table');
+  await win.screenshot({ path: join(shots, '33-supplier-statement.png') });
+  await win.keyboard.press('Escape');
+  await win.getByRole('button', { name: 'العملاء' }).first().click();
+  await win.waitForSelector('h1');
+  await win.screenshot({ path: join(shots, '34-customers.png') });
+
   // --- Settings + French -------------------------------------------------
   await win.getByRole('button', { name: 'الإعدادات' }).first().click();
   await win.waitForSelector('#lang');

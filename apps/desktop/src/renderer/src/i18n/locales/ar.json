@@ -207,7 +207,13 @@
       "stock.received": "استلام بضاعة",
       "stock.stocktake_started": "بدء جرد",
       "stock.stocktake_cancelled": "إلغاء جرد",
-      "customer.created": "إضافة زبون"
+      "customer.created": "إضافة زبون",
+      "customer.updated": "تعديل زبون",
+      "customer.debt_collected": "تحصيل دين زبون",
+      "supplier.created": "إنشاء مورد",
+      "supplier.updated": "تعديل مورد",
+      "supplier.paid": "تسديد لمورد",
+      "purchase.created": "فاتورة شراء"
     }
   },
   "settings": {
@@ -792,7 +798,22 @@
   "customers": {
     "error": {
       "phone_taken": "يوجد زبون بهذا الرقم من قبل"
-    }
+    },
+    "add": "زبون جديد",
+    "empty": "لا يوجد زبائن",
+    "debtOnly": "المدينون فقط",
+    "limit": "سقف الكريدي",
+    "limitHint": "0 = بدون كريدي",
+    "owes": "عليه",
+    "noCredit": "بدون كريدي",
+    "totalOwed": "مجموع الديون: {{amount}}",
+    "collect": "تحصيل دفعة",
+    "collectAmount": "المبلغ المحصَّل",
+    "method": "طريقة الدفع",
+    "collected": "تم تسجيل الدفعة",
+    "writeOff": "شطب دين",
+    "writeOffAmount": "مبلغ الشطب",
+    "writtenOff": "تم شطب الدين"
   },
   "validation": {
     "invalid": "بيانات غير صحيحة"
@@ -836,6 +857,70 @@
       "too_many": "العدد كبير جدًا",
       "bad_size": "مقاس الملصق غير صالح",
       "drawer_disabled": "درج النقود غير مفعّل في الإعدادات"
+    }
+  },
+  "partners": {
+    "search": "بحث بالاسم أو الهاتف",
+    "statement": "كشف الحساب",
+    "address": "العنوان",
+    "note": "ملاحظة",
+    "active": "نشط",
+    "inactive": "موقوف",
+    "date": "التاريخ",
+    "type": "النوع",
+    "amount": "المبلغ",
+    "balance": "الرصيد",
+    "noEntries": "لا توجد حركات",
+    "entry": {
+      "opening": "رصيد افتتاحي",
+      "purchase": "شراء",
+      "payment": "دفعة",
+      "return": "إرجاع",
+      "adjustment": "تعديل",
+      "write_off": "شطب دين",
+      "credit_sale": "بيع بالكريدي",
+      "refund": "استرجاع"
+    },
+    "error": {
+      "bad_amount": "المبلغ غير صحيح",
+      "overpay": "المبلغ أكبر من الرصيد المستحق"
+    }
+  },
+  "suppliers": {
+    "add": "مورد جديد",
+    "empty": "لا يوجد موردون",
+    "weOwe": "علينا",
+    "totalOwed": "مجموع المستحق للموردين: {{amount}}",
+    "pay": "تسديد للمورد",
+    "payAmount": "المبلغ المسدَّد",
+    "fromDrawer": "من درج النقود",
+    "paid": "تم تسجيل التسديد",
+    "recentPurchases": "آخر المشتريات"
+  },
+  "purchases": {
+    "new": "فاتورة شراء جديدة",
+    "empty": "لا توجد مشتريات بعد",
+    "supplier": "المورد",
+    "noSupplier": "بدون مورد",
+    "invoice": "رقم الفاتورة",
+    "total": "المجموع",
+    "unpaid": "المتبقي",
+    "paid": "المدفوع",
+    "paidNow": "المدفوع الآن",
+    "unitCost": "سعر الشراء",
+    "batch": "الدفعة",
+    "expiry": "تاريخ الانتهاء",
+    "addProduct": "أضف منتجًا (اسم أو باركود)…",
+    "saved": "تم تسجيل الشراء رقم {{no}}",
+    "error": {
+      "empty": "أضف منتجًا واحدًا على الأقل",
+      "bad_line": "تأكد من الكمية وسعر الشراء في كل سطر",
+      "bad_date": "تاريخ الانتهاء غير صحيح",
+      "discount_too_big": "الخصم أكبر من المجموع",
+      "overpaid": "المدفوع أكبر من المجموع",
+      "supplier_required": "اختر المورد لتسجيل الباقي دينًا عليك",
+      "nothing_paid": "أدخل المبلغ المدفوع",
+      "too_many_lines": "عدد الأسطر كبير جدًا"
     }
   }
 }

@@ -81,4 +81,21 @@ describe('till over IPC', () => {
     expect(await code(a, 'sales:get', { id: sale.id })).toBe('OK');
     expect(await code(a, 'products:list')).toBe('OK');
   });
+
+  it('purchases, supplier payments and credit limits are for managers, and stop when the trial ends', async () => {
+    const { app: a, ownerId, cashierId, productId } = await setup();
+    const sup = await call(a, 'suppliers:save', { name: 'مورد' });
+    await call(a, 'auth:logout');
+    await call(a, 'auth:login', { userId: cashierId, pin: '2468' });
+    const purchase = { supplierId: sup.id, lines: [{ productId, qtyThousandths: 1_000, unitCostCentimes: 500 }], paidCentimes: 0, paidFromDrawer: false };
+    expect(await code(a, 'purchases:create', purchase as never)).toBe('PERMISSION_DENIED');
+    expect(await code(a, 'suppliers:pay', { supplierId: sup.id, amountCentimes: 1, method: 'cash', fromDrawer: false } as never)).toBe('PERMISSION_DENIED');
+    expect(await code(a, 'customers:creditLimit', { id: 'x', limitCentimes: 1 })).toBe('PERMISSION_DENIED');
+    await call(a, 'auth:logout');
+    await call(a, 'auth:login', { userId: ownerId, pin: '1397' });
+    expect(await code(a, 'purchases:create', purchase as never)).toBe('OK');
+    setMeta(a.ctx.db, META_KEYS.trialStartedOn, '2020-01-01', new Date().toISOString());
+    expect(await code(a, 'purchases:create', purchase as never)).toBe('READ_ONLY_MODE');
+    expect(await code(a, 'purchases:list', {} as never)).toBe('OK');
+  });
 });

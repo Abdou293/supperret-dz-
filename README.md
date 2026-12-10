@@ -63,9 +63,12 @@ by `apps/desktop/scripts/run-vitest.mjs`.
 - **M4:** receipts (58/80 mm) and shelf labels (EAN-13 / Code 128 barcodes) through
   any Windows printer driver, preview before printing, optional auto-print,
   reprint marked as a copy, cash-drawer kick through the printer driver.
+- **M5:** purchase invoices (batch, expiry, cost, discount, paid now / owed),
+  supplier accounts and payments (optionally from the cash drawer), customer
+  accounts with credit limits, debt collection, write-offs and statements.
 
-Verified by: `npm run lint` clean, `npm run typecheck` clean, **426 tests
-passing** (157 shared + 269 desktop), `npm run build` succeeding, and a
+Verified by: `npm run lint` clean, `npm run typecheck` clean, **435 tests
+passing** (157 shared + 278 desktop), `npm run build` succeeding, and a
 Playwright smoke test that drives the real built application end to end.
 
 See `docs/architecture.md` for the milestone table.

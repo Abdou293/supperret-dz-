@@ -51,6 +51,12 @@ export const AUDIT_ACTIONS = {
 
   // Partners
   customerCreated: 'customer.created',
+  customerUpdated: 'customer.updated',
+  debtCollected: 'customer.debt_collected',
+  supplierCreated: 'supplier.created',
+  supplierUpdated: 'supplier.updated',
+  supplierPaid: 'supplier.paid',
+  purchaseCreated: 'purchase.created',
   creditLimitChanged: 'customer.credit_limit_changed',
   debtWrittenOff: 'customer.debt_written_off',
 

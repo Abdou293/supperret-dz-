@@ -167,6 +167,16 @@ as SVG (`barcode-svg.ts`: EAN-13, else Code 128-B). A failed job becomes
 drawer is opened by an empty job when the driver is set to kick the drawer
 (`drawer:open`, audited). No raw ESC/POS is used, so any driver works.
 
+### Purchases, suppliers, customer accounts (P1-M5)
+
+`createPurchase` is one transaction: stock enters through the ledger
+(`purchase_in`, with batch and expiry), the supplier ledger gets `+total` and
+`-paid`, and a drawer payment writes a `cash_movement` (needs an open shift; if
+there is none the whole purchase rolls back). Discounts are spread into an
+effective unit cost. Supplier and customer balances are cached from their
+ledgers and checked by `checkIntegrity`. Collecting a customer debt in cash goes
+through the open shift; credit limits and write-offs need `customer.set_credit_limit`.
+
 ### The sync outbox
 
 Every change to a synced table writes one `sync_outbox` row **inside the same
@@ -243,8 +253,8 @@ The full threat model is in [`threat-model.md`](./threat-model.md).
 | **P1-M2** | products, categories, stock ledger, stock-take, CSV/Excel import | ✅ done |
 | **P1-M3** | POS, barcode scanner, payments, shifts | ✅ done |
 | **P1-M4** | receipt + label printing, cash drawer | ✅ done |
-| P1-M5 | purchases, suppliers, customer credit | next |
-| P1-M6 | reports, dashboard, backups | |
+| **P1-M5** | purchases, suppliers, customer credit | ✅ done |
+| P1-M6 | reports, dashboard, backups | next |
 | P1-M7 | licensing, NSIS installer, USB_PACKAGE | |
 | P1-M8 | hardening, performance, demo mode — **stop and test** | |
 | P2-M1…M6 | Supabase schema + RLS, sync, rollups, owner PWA, push, admin | |
