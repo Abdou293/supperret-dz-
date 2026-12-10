@@ -294,6 +294,11 @@ export interface ApiMap {
 
   'files:saveAs': { req: SaveFileRequest; res: SaveFileResponse };
 
+  'print:printers': { req: void; res: string[] };
+  'print:receipt': { req: { saleId: string; duplicate?: boolean; preview?: boolean; labels: Record<string, string> }; res: { html: string | null } };
+  'print:labels': { req: { items: { productId: string; copies: number }[]; widthMm: number; heightMm: number; preview?: boolean }; res: { html: string | null } };
+  'print:test': { req: void; res: void };
+  'drawer:open': { req: void; res: void };
   'pos:lookup': { req: { code: string }; res: PosLookup };
   'pos:quickPicks': { req: void; res: ProductListItem[] };
   'sales:finalize': { req: FinalizeSaleInput; res: SaleDetail };
@@ -374,6 +379,11 @@ export const CHANNELS = [
   'import:drop',
   'import:template',
   'files:saveAs',
+  'print:printers',
+  'print:receipt',
+  'print:labels',
+  'print:test',
+  'drawer:open',
   'pos:lookup',
   'pos:quickPicks',
   'sales:finalize',

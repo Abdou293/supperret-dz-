@@ -106,6 +106,8 @@ export interface AppSettings {
   paperWidth: PaperWidth;
   printerName: string | null;
   openDrawerEnabled: boolean;
+  /** Print the receipt automatically after every sale. */
+  autoPrintReceipt: boolean;
   /** Business day start hour, for reports. */
   dayStartHour: number;
   /** Cash rounding step in centimes; 0 disables it. */

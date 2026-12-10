@@ -156,6 +156,17 @@ keeps sync payloads small.
 - **Read-only mode.** Every channel that changes shop data refuses with
   `READ_ONLY_MODE` once the trial has ended without a licence (`WRITE_CHANNELS`).
 
+### Printing (P1-M4)
+
+Receipts and labels are HTML built from database rows in the main process
+(`print.service.ts` + shared `receipt.ts`), then printed silently through a hidden
+window and the Windows driver (`PlatformAdapter.printHtml`). The renderer sends
+only translated captions, which are whitelisted and escaped. Barcodes are drawn
+as SVG (`barcode-svg.ts`: EAN-13, else Code 128-B). A failed job becomes
+`PRINTER_UNAVAILABLE`, never a crash, and the sale is already saved. The cash
+drawer is opened by an empty job when the driver is set to kick the drawer
+(`drawer:open`, audited). No raw ESC/POS is used, so any driver works.
+
 ### The sync outbox
 
 Every change to a synced table writes one `sync_outbox` row **inside the same
@@ -231,8 +242,8 @@ The full threat model is in [`threat-model.md`](./threat-model.md).
 | **P1-M1** | monorepo, DB + migrations, i18n, login/roles, audit | ✅ done |
 | **P1-M2** | products, categories, stock ledger, stock-take, CSV/Excel import | ✅ done |
 | **P1-M3** | POS, barcode scanner, payments, shifts | ✅ done |
-| P1-M4 | receipt + label printing, cash drawer | next |
-| P1-M5 | purchases, suppliers, customer credit | |
+| **P1-M4** | receipt + label printing, cash drawer | ✅ done |
+| P1-M5 | purchases, suppliers, customer credit | next |
 | P1-M6 | reports, dashboard, backups | |
 | P1-M7 | licensing, NSIS installer, USB_PACKAGE | |
 | P1-M8 | hardening, performance, demo mode — **stop and test** | |

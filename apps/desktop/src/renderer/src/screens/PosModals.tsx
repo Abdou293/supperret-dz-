@@ -19,6 +19,8 @@ import { formatDateTime, formatInteger, formatMoney, formatQty } from '../lib/fo
 import { useAppStore, useFormatContext, usePermission } from '../store/app.store.js';
 import { Badge, Banner, Button, Field, Modal, Select, TextInput } from '../components/ui.jsx';
 import type { CartLine } from '../store/cart.store.js';
+import { printSaleReceipt } from '../lib/print.js';
+import { ReceiptPreviewModal } from './PrintModals.jsx';
 
 /** Money typed by the cashier -> centimes, or null when it makes no sense. */
 function money(text: string): number | null {
@@ -161,11 +163,19 @@ export function PayModal({
   );
 }
 
-export function SaleDoneModal({ sale, onClose }: { sale: SaleDetail; onClose: () => void }): ReactNode {
+export function SaleDoneModal({ sale, onClose, printError }: { sale: SaleDetail; onClose: () => void; printError: string | null }): ReactNode {
   const { t } = useTranslation();
   const fmt = useFormatContext();
+  const [preview, setPreview] = useState(false);
+  const toast = useAppStore((s) => s.toast);
+  const [err, setErr] = useState<string | null>(printError);
+  const print = async (): Promise<void> => {
+    const e = await printSaleReceipt(t, sale.id, false);
+    if (e === null) { toast('ok', t('print.sent')); setErr(null); } else setErr(e);
+  };
   return (
-    <Modal title={t('pos.saleDone')} onClose={onClose} footer={<Button variant="primary" size="lg" onClick={onClose}>{t('pos.newSale')}</Button>}>
+    <>
+    <Modal title={t('pos.saleDone')} onClose={onClose} footer={<><Button onClick={() => setPreview(true)}>{t('print.preview')}</Button><Button onClick={() => void print()}>{t('print.print')}</Button><Button variant="primary" size="lg" onClick={onClose}>{t('pos.newSale')}</Button></>}>
       <div className="stack center" data-testid="sale-done">
         <Badge tone="ok">{t('pos.receiptNo', { no: formatInteger(sale.receiptNo, fmt) })}</Badge>
         <div className="pos-total-big">{formatMoney(sale.totalCentimes, fmt)}</div>
@@ -175,9 +185,11 @@ export function SaleDoneModal({ sale, onClose }: { sale: SaleDetail; onClose: ()
           </div>
         )}
         {sale.creditCentimes > 0 && <p>{t('pos.onAccount', { amount: formatMoney(sale.creditCentimes, fmt) })}</p>}
-        <p className="muted small">{t('pos.printSoon')}</p>
+        {err !== null && <Banner tone="warn">{err}</Banner>}
       </div>
     </Modal>
+    {preview && <ReceiptPreviewModal saleId={sale.id} onClose={() => setPreview(false)} />}
+    </>
   );
 }
 

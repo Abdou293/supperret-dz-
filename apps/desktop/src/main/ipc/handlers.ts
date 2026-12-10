@@ -21,6 +21,7 @@ import { completeFirstRun, readStore, updateStore } from '../services/store.serv
 import { login, logout, loginCandidates, requirePermission, unlockUser } from '../services/auth.service.js';
 import { changePin, createUser, listUsers, updateUser } from '../services/users.service.js';
 import { countAudit, listAudit, AUDIT_ACTIONS, writeAudit } from '../services/audit.service.js';
+import { labelsHtml, openDrawer, printLabels, printReceipt, printTestPage, receiptHtml } from '../services/print.service.js';
 import { lookupCode, quickPicks } from '../services/pos.service.js';
 import { finalizeSale, getSale, listSales, returnSale, voidSale } from '../services/sales.service.js';
 import { addCashMovement, closeShift, currentShift, getShiftSummary, listShifts, openShift } from '../services/shifts.service.js';
@@ -390,6 +391,30 @@ export const handlers: HandlerMap = {
     return { saved: savedAs !== null, fileName: savedAs === null ? null : (savedAs.split(/[\\/]/).pop() ?? null) };
   },
 
+  'print:printers': async (app) => {
+    requireAny(app.currentSession(), ['settings.printer', 'pos.sell', 'product.view']);
+    return app.platform.listPrinters();
+  },
+  'print:receipt': async (app, input) => {
+    requirePermission(app.currentSession(), input.duplicate === true ? 'pos.reprint_receipt' : 'pos.sell');
+    if (input.preview === true) return { html: receiptHtml(app.ctx, input.saleId, input.labels, input.duplicate === true) };
+    await printReceipt(app.ctx, app.platform, input.saleId, input.labels, input.duplicate === true);
+    return { html: null };
+  },
+  'print:labels': async (app, input) => {
+    requirePermission(app.currentSession(), 'product.view');
+    const size = { widthMm: input.widthMm, heightMm: input.heightMm };
+    if (input.preview === true) return { html: labelsHtml(app.ctx, input.items, size) };
+    await printLabels(app.ctx, app.platform, input.items, size);
+    return { html: null };
+  },
+  'print:test': async (app) => {
+    requirePermission(app.currentSession(), 'settings.printer');
+    await printTestPage(app.ctx, app.platform);
+  },
+  'drawer:open': async (app) => {
+    await openDrawer(app.ctx, app.platform, requirePermission(app.currentSession(), 'pos.open_drawer'));
+  },
   'pos:lookup': (app, input) => {
     requirePermission(app.currentSession(), 'pos.sell');
     return lookupCode(app.ctx, input.code);

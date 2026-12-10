@@ -42,6 +42,30 @@ function platformAdapter(): PlatformAdapter {
       await writeFile(choice.filePath, bytes);
       return { savedAs: choice.filePath };
     },
+    printHtml: async ({ html, deviceName, widthMm, heightMm }) => {
+      const win = new BrowserWindow({ show: false, webPreferences: { sandbox: true, javascript: false } });
+      try {
+        await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+        await new Promise<void>((resolve, reject) => {
+          win.webContents.print(
+            {
+              silent: true,
+              printBackground: true,
+              deviceName: deviceName ?? '',
+              margins: { marginType: 'none' },
+              pageSize: { width: Math.round(widthMm * 1000), height: Math.round((heightMm ?? 297) * 1000) },
+            },
+            (success, reason) => (success ? resolve() : reject(new Error(reason))),
+          );
+        });
+      } finally {
+        win.destroy();
+      }
+    },
+    listPrinters: async () => {
+      if (mainWindow === null || mainWindow.isDestroyed()) return [];
+      return (await mainWindow.webContents.getPrintersAsync()).map((p) => p.name);
+    },
     emit: <E extends EventName>(event: E, payload: EventPayloads[E]) => {
       if (mainWindow !== null && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send(event, payload);

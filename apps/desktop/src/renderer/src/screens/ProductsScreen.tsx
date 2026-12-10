@@ -10,6 +10,7 @@ import { ActionMenu, Badge, Banner, Button, ConfirmModal, Select, Spinner } from
 import { ProductEditor } from './ProductEditor.jsx';
 import { CategoriesModal } from './CategoriesModal.jsx';
 import { ImportWizard } from './ImportWizard.jsx';
+import { LabelModal } from './PrintModals.jsx';
 import { StockCardModal, StockOpModal, type StockOp } from './StockModals.jsx';
 
 const PAGE_SIZE = 50;
@@ -58,6 +59,7 @@ export function ProductsScreen(): ReactNode {
   const [showCategories, setShowCategories] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [deleting, setDeleting] = useState<ProductListItem | null>(null);
+  const [labelFor, setLabelFor] = useState<ProductListItem | null>(null);
 
   const searchRef = useRef<HTMLInputElement>(null);
   const reload = useCallback(() => setReloadToken((n) => n + 1), []);
@@ -310,6 +312,7 @@ export function ProductsScreen(): ReactNode {
                             ...(canReceive && p.trackStock ? [{ label: t('products.receive'), onSelect: () => setStockOp({ op: 'receive', product: p }) }] : []),
                             ...(canAdjust && p.trackStock ? [{ label: t('products.adjust'), onSelect: () => setStockOp({ op: 'adjust', product: p }) }] : []),
                             ...(canWaste && p.trackStock ? [{ label: t('products.waste'), onSelect: () => setStockOp({ op: 'waste', product: p }) }] : []),
+                            { label: t('print.labels'), onSelect: () => setLabelFor(p) },
                             ...(canEdit ? [{ label: p.active ? t('products.deactivate') : t('products.activate'), onSelect: () => void setActive(p, !p.active) }] : []),
                             ...(canDelete ? [{ label: t('app.delete'), danger: true, onSelect: () => setDeleting(p) }] : []),
                           ]}
@@ -323,6 +326,8 @@ export function ProductsScreen(): ReactNode {
           </table>
         </div>
       )}
+
+      {labelFor !== null && <LabelModal product={labelFor} onClose={() => setLabelFor(null)} />}
 
       {total > PAGE_SIZE && (
         <div className="row-between">

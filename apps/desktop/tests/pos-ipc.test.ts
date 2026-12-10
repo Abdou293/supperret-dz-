@@ -32,7 +32,7 @@ async function code<K extends Channel>(r: AppRuntime, channel: K, payload?: Requ
 
 async function setup() {
   dir = mkdtempSync(join(tmpdir(), 'gpos-pos-'));
-  const platform: PlatformAdapter = { openPath: async () => true, saveFile: async () => ({ savedAs: 'x' }), emit: () => {} };
+  const platform: PlatformAdapter = { openPath: async () => true, saveFile: async () => ({ savedAs: 'x' }), printHtml: async () => {}, listPrinters: async () => [], emit: () => {} };
   app = AppRuntime.start({ appVersion: '0.0.0-test', dataDir: dir, platform });
   await call(app, 'firstRun:complete', { storeName: 'بقالة', ownerName: 'مالك', ownerPin: '1397' });
   const ownerId = (await call(app, 'auth:candidates'))[0]?.id ?? '';

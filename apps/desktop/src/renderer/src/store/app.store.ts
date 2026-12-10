@@ -82,6 +82,7 @@ const EMPTY_SETTINGS: AppSettings = {
   paperWidth: 80,
   printerName: null,
   openDrawerEnabled: false,
+  autoPrintReceipt: false,
   dayStartHour: 0,
   cashRoundingCentimes: 0,
   weighedBarcodePrefix: '2',

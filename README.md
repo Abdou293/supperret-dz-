@@ -60,9 +60,12 @@ by `apps/desktop/scripts/run-vitest.mjs`.
   cash / card / mixed / credit ("كريدي") payments, shifts with cash count,
   held carts, returns and voids as new documents, F-keys, and a scanner
   simulator for testing without hardware.
+- **M4:** receipts (58/80 mm) and shelf labels (EAN-13 / Code 128 barcodes) through
+  any Windows printer driver, preview before printing, optional auto-print,
+  reprint marked as a copy, cash-drawer kick through the printer driver.
 
-Verified by: `npm run lint` clean, `npm run typecheck` clean, **412 tests
-passing** (148 shared + 264 desktop), `npm run build` succeeding, and a
+Verified by: `npm run lint` clean, `npm run typecheck` clean, **426 tests
+passing** (157 shared + 269 desktop), `npm run build` succeeding, and a
 Playwright smoke test that drives the real built application end to end.
 
 See `docs/architecture.md` for the milestone table.

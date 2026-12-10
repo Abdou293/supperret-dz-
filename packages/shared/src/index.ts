@@ -20,3 +20,5 @@ export * from './catalog.js';
 export * from './sale-math.js';
 export * from './scanner.js';
 export * from './pos.js';
+export * from './barcode-svg.js';
+export * from './receipt.js';

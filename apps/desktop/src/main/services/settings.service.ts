@@ -16,6 +16,7 @@ export const DEFAULT_SETTINGS: Readonly<AppSettings> = Object.freeze({
   paperWidth: 80 as PaperWidth,
   printerName: null,
   openDrawerEnabled: false,
+  autoPrintReceipt: false,
   dayStartHour: 0,
   cashRoundingCentimes: 0,
   weighedBarcodePrefix: '2',

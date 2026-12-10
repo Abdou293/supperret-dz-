@@ -256,6 +256,13 @@ try {
   await win.keyboard.press('Enter');
   await win.waitForSelector('[data-testid=sale-done]', { timeout: 10000 });
   await win.screenshot({ path: join(shots, '27-pos-done.png') });
+  await win.getByRole('button', { name: 'معاينة الوصل' }).click();
+  await win.waitForSelector('[data-testid=print-preview]');
+  await win.waitForTimeout(500);
+  const receiptText = await win.frameLocator('[data-testid=print-preview]').locator('body').innerText();
+  if (!receiptText.includes('بقالة النور') || !receiptText.includes('280,00')) fail(`receipt preview is missing data: "${receiptText}"`);
+  await win.screenshot({ path: join(shots, '27b-receipt-preview.png') });
+  await win.locator('.modal-backdrop').last().getByRole('button', { name: 'إغلاق' }).click();
   await win.getByRole('button', { name: 'بيع جديد' }).click();
   // Hold and resume.
   await scan('6130000000012');

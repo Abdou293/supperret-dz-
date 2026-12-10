@@ -25,7 +25,7 @@ function start(): AppRuntime {
       saved.push({ name: suggestedName, size: bytes.byteLength });
       return { savedAs: join('C:\\Users\\shop\\Documents', suggestedName) };
     },
-    emit: () => {},
+    printHtml: async () => {}, listPrinters: async () => [], emit: () => {},
   };
   app = AppRuntime.start({ appVersion: '0.0.0-test', dataDir: dir, platform });
   return app;

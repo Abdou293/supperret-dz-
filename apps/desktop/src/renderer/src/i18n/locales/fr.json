@@ -702,7 +702,6 @@
     "newSale": "Nouvelle vente",
     "receiptNo": "Ticket n° {{no}}",
     "onAccount": "Mis sur le compte du client : {{amount}}",
-    "printSoon": "L'impression arrive à la prochaine étape",
     "held": "Panier mis en attente",
     "heldLabel": "Panier",
     "heldTitle": "Paniers en attente",
@@ -797,5 +796,46 @@
   },
   "validation": {
     "invalid": "Données invalides"
+  },
+  "print": {
+    "print": "Imprimer",
+    "preview": "Aperçu du ticket",
+    "sent": "Envoyé à l'imprimante",
+    "printer": "Imprimante",
+    "printerHint": "Choisissez l'imprimante de tickets (déjà installée dans Windows)",
+    "defaultPrinter": "Imprimante par défaut de Windows",
+    "testPage": "Imprimer une page de test",
+    "autoPrint": "Imprimer le ticket automatiquement après chaque vente",
+    "drawer": "Activer le tiroir-caisse",
+    "drawerHelp": "Le tiroir relié à l'imprimante s'ouvre à l'impression. Activez « ouvrir le tiroir avant/après impression » dans les propriétés de l'imprimante Windows.",
+    "labels": "Imprimer une étiquette",
+    "copies": "Nombre d'exemplaires",
+    "labelSize": "Format de l'étiquette",
+    "receipt": {
+      "receipt": "Ticket n°",
+      "returnDoc": "Retour n°",
+      "voidDoc": "Annulation n°",
+      "duplicate": "DUPLICATA",
+      "cashier": "Caissier",
+      "customer": "Client",
+      "subtotal": "Sous-total",
+      "discount": "Remise",
+      "tax": "dont TVA",
+      "rounding": "Arrondi",
+      "total": "TOTAL",
+      "cash": "Espèces",
+      "card": "Carte",
+      "credit": "Crédit",
+      "change": "Rendu",
+      "taxId": "NIF",
+      "thanks": "Merci de votre visite"
+    },
+    "error": {
+      "failed": "Impression impossible — vérifiez que l'imprimante est allumée et choisie dans les réglages",
+      "nothing": "Choisissez au moins un produit",
+      "too_many": "Trop d'étiquettes",
+      "bad_size": "Format d'étiquette invalide",
+      "drawer_disabled": "Le tiroir-caisse n'est pas activé dans les réglages"
+    }
   }
 }

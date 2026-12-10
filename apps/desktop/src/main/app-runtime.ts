@@ -29,6 +29,10 @@ export interface PlatformAdapter {
    * The renderer never supplies a path: it can only offer bytes and a name.
    */
   saveFile: (request: { suggestedName: string; bytes: Uint8Array; defaultDir: string }) => Promise<{ savedAs: string | null }>;
+  /** Prints an HTML document through the OS driver (`deviceName` null = the default printer). */
+  printHtml: (job: { html: string; deviceName: string | null; widthMm: number; heightMm: number | null }) => Promise<void>;
+  /** Names of the printers the OS knows about. */
+  listPrinters: () => Promise<string[]>;
   /** Pushes a one-way event to the renderer. */
   emit: <E extends EventName>(event: E, payload: EventPayloads[E]) => void;
 }
@@ -38,6 +42,8 @@ export function nullPlatform(): PlatformAdapter {
   return {
     openPath: async () => false,
     saveFile: async () => ({ savedAs: null }),
+    printHtml: async () => {},
+    listPrinters: async () => [],
     emit: () => {},
   };
 }

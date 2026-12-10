@@ -21,6 +21,8 @@ function start(events: { event: string; payload: unknown }[] = []): AppRuntime {
   const platform: PlatformAdapter = {
     openPath: async () => true,
     saveFile: async () => ({ savedAs: null }),
+    printHtml: async () => {},
+    listPrinters: async () => [],
     emit: (event, payload) => {
       events.push({ event, payload });
     },

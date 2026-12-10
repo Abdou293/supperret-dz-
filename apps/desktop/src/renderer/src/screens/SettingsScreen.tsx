@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AppSettings, Language, PaperWidth, ThemeMode } from '@grocerypos/shared';
 import { tryCall } from '../lib/api.js';
-import { useAppStore } from '../store/app.store.js';
+import { useAppStore, usePermission } from '../store/app.store.js';
 import { Badge, Banner, Button, Card, Field, Select, TextInput } from '../components/ui.jsx';
 
 /**
@@ -123,9 +123,7 @@ export function SettingsScreen(): ReactNode {
             </Field>
           </div>
         </div>
-        <p className="small muted" style={{ marginBlockStart: 'var(--s-3)' }}>
-          {t('home.comingSoon')} — P1-M4
-        </p>
+        <PrinterSettings canEdit={canEdit} />
       </Card>
 
       <Card title={t('settings.general')}>
@@ -254,6 +252,62 @@ export function SettingsScreen(): ReactNode {
           {integrity !== null && <Badge tone={integrity === t('settings.integrityOk') ? 'ok' : 'danger'}>{integrity}</Badge>}
         </div>
       </Card>
+    </div>
+  );
+}
+
+function PrinterSettings({ canEdit }: { canEdit: boolean }): ReactNode {
+  const { t } = useTranslation();
+  const settings = useAppStore((s) => s.settings);
+  const setSettings = useAppStore((s) => s.setSettings);
+  const toast = useAppStore((s) => s.toast);
+  const [printers, setPrinters] = useState<string[]>([]);
+  const canPrinter = usePermission('settings.printer');
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const r = await tryCall('print:printers');
+      if (!cancelled && r.ok) setPrinters(r.data);
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  const patch = async (p: Partial<AppSettings>): Promise<void> => {
+    const r = await tryCall('settings:write', p);
+    if (r.ok) setSettings(r.data);
+    else toast('error', t(r.error.messageKey));
+  };
+  const test = async (): Promise<void> => {
+    const r = await tryCall('print:test');
+    toast(r.ok ? 'ok' : 'error', r.ok ? t('print.sent') : t(r.error.messageKey));
+  };
+
+  return (
+    <div className="stack" style={{ marginBlockStart: 'var(--s-4)' }}>
+      <div className="row wrap" style={{ alignItems: 'flex-end' }}>
+        <div style={{ minWidth: 260 }}>
+          <Field label={t('print.printer')} id="printer" hint={t('print.printerHint')}>
+            <Select<string>
+              id="printer"
+              value={settings.printerName ?? ''}
+              disabled={!canPrinter}
+              onChange={(v) => void patch({ printerName: v === '' ? null : v })}
+              options={[{ value: '', label: t('print.defaultPrinter') }, ...printers.map((p) => ({ value: p, label: p }))]}
+            />
+          </Field>
+        </div>
+        <Button disabled={!canPrinter} onClick={() => void test()}>{t('print.testPage')}</Button>
+      </div>
+      <label className="row">
+        <input type="checkbox" checked={settings.autoPrintReceipt} disabled={!canEdit} onChange={(e) => void patch({ autoPrintReceipt: e.target.checked })} />
+        <span>{t('print.autoPrint')}</span>
+      </label>
+      <label className="row">
+        <input type="checkbox" checked={settings.openDrawerEnabled} disabled={!canEdit} onChange={(e) => void patch({ openDrawerEnabled: e.target.checked })} />
+        <span>{t('print.drawer')}</span>
+      </label>
+      <p className="small muted">{t('print.drawerHelp')}</p>
     </div>
   );
 }

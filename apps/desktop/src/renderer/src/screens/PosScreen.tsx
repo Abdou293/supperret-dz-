@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScanDetector, type ProductListItem, type SaleDetail, type ShiftView } from '@grocerypos/shared';
 import { tryCall } from '../lib/api.js';
+import { printSaleReceipt } from '../lib/print.js';
 import { displayName, qtyToInput } from '../lib/catalog.js';
 import { formatInteger, formatMoney, formatQty } from '../lib/format.js';
 import { useAppStore, useFormatContext, usePermission } from '../store/app.store.js';
@@ -32,7 +33,7 @@ type Dialog =
   | { kind: 'lineQty'; line: CartLine }
   | { kind: 'linePrice'; line: CartLine }
   | { kind: 'lineDiscount'; line: CartLine }
-  | { kind: 'done'; sale: SaleDetail };
+  | { kind: 'done'; sale: SaleDetail; printError: string | null };
 
 /** The till. Everything here is built for a queue of customers: one hand on the scanner, one on the keypad. */
 export function PosScreen(): ReactNode {
@@ -156,6 +157,12 @@ export function PosScreen(): ReactNode {
     const r = await tryCall('carts:hold', { label, payload: c.snapshot() });
     if (r.ok) { c.clear(); toast('ok', t('pos.held')); } else toast('error', t(r.error.messageKey));
   }, [canHold, t, toast]);
+
+  const autoPrint = useAppStore((s) => s.settings.autoPrintReceipt);
+  const afterSale = async (sale: SaleDetail): Promise<void> => {
+    const err = autoPrint ? await printSaleReceipt(t, sale.id, false) : null;
+    setDialog({ kind: 'done', sale, printError: err });
+  };
 
   // Function keys.
   useEffect(() => {
@@ -307,14 +314,14 @@ export function PosScreen(): ReactNode {
           customer={cart.customer}
           buildInput={(payments) => ({ ...toSaleInput(cart.lines, cart.discount, cart.customer, cart.requestId), payments })}
           onClose={close}
-          onDone={(sale) => { cart.clear(); setDialog({ kind: 'done', sale }); }}
+          onDone={(sale) => { cart.clear(); void afterSale(sale); }}
         />
       )}
-      {dialog?.kind === 'done' && <SaleDoneModal sale={dialog.sale} onClose={close} />}
+      {dialog?.kind === 'done' && <SaleDoneModal sale={dialog.sale} printError={dialog.printError} onClose={close} />}
       {dialog?.kind === 'customer' && <CustomerModal onClose={close} onPick={(c) => { cart.setCustomer(c); close(); }} />}
       {dialog?.kind === 'discount' && <DiscountModal title={t('pos.discountTotal')} onClose={close} onOk={(d) => { cart.setDiscount(d); close(); }} />}
       {dialog?.kind === 'held' && <HeldCartsModal onClose={close} onResume={(payload) => { cart.restore(payload); close(); }} />}
-      {dialog?.kind === 'returns' && <ReturnModal onClose={close} onDone={(doc) => { toast('ok', t('pos.returnDone', { no: formatInteger(doc.receiptNo, fmt) })); close(); }} />}
+      {dialog?.kind === 'returns' && <ReturnModal onClose={close} onDone={(doc) => { toast('ok', t('pos.returnDone', { no: formatInteger(doc.receiptNo, fmt) })); if (autoPrint) void printSaleReceipt(t, doc.id, false); close(); }} />}
       {dialog?.kind === 'shift' && (
         <ShiftModal shiftId={shift.id} onClose={close} onClosed={() => { setDialog(null); setShiftToken((n) => n + 1); }} />
       )}
