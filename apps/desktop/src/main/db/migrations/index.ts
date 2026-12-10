@@ -1,5 +1,6 @@
 import m001 from './001_init.sql?raw';
 import m002 from './002_catalog.sql?raw';
+import m003 from './003_pos.sql?raw';
 
 /** One forward-only migration. There is no `down`: we never roll back a shop's data. */
 export interface Migration {
@@ -21,6 +22,7 @@ export interface Migration {
 export const MIGRATIONS: readonly Migration[] = Object.freeze([
   { version: 1, name: 'init', sql: m001 },
   { version: 2, name: 'catalog', sql: m002 },
+  { version: 3, name: 'pos', sql: m003 },
 ]);
 
 /** Highest version this build knows about. */

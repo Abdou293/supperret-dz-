@@ -10,6 +10,7 @@ import { UsersScreen } from './screens/UsersScreen.jsx';
 import { AuditScreen } from './screens/AuditScreen.jsx';
 import { SettingsScreen } from './screens/SettingsScreen.jsx';
 import { ProductsScreen } from './screens/ProductsScreen.jsx';
+import { PosScreen } from './screens/PosScreen.jsx';
 import { StockScreen } from './screens/StockScreen.jsx';
 import { PlaceholderScreen } from './screens/PlaceholderScreen.jsx';
 
@@ -33,7 +34,7 @@ interface NavEntry {
 
 const NAV: NavEntry[] = [
   { route: 'home', icon: '🏠', labelKey: 'nav.home', permission: null, milestone: null },
-  { route: 'pos', icon: '🧾', labelKey: 'nav.pos', permission: 'pos.sell', milestone: 'P1-M3' },
+  { route: 'pos', icon: '🧾', labelKey: 'nav.pos', permission: 'pos.sell' },
   { route: 'products', icon: '📦', labelKey: 'nav.products', permission: 'product.view', milestone: null },
   { route: 'stock', icon: '📊', labelKey: 'nav.stock', permission: 'stock.view', milestone: null },
   { route: 'purchases', icon: '🚚', labelKey: 'nav.purchases', permission: 'stock.receive', milestone: 'P1-M5' },
@@ -196,7 +197,7 @@ function ScreenFor({ route }: { route: Route }): ReactNode {
     case 'settings':
       return <SettingsScreen />;
     case 'pos':
-      return <PlaceholderScreen titleKey="nav.pos" milestone="P1-M3" />;
+      return <PosScreen />;
     case 'products':
       return <ProductsScreen />;
     case 'stock':

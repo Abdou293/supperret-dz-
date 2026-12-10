@@ -131,6 +131,31 @@ keeps sync payloads small.
 - **Performance.** `openDatabase` memoises `prepare()` per SQL text, which took a
   20 000-row import from 9.0 s to 3.0 s.
 
+### The till (P1-M3)
+
+- **One atomic transaction.** `finalizeSale` writes the sale, lines, payments,
+  stock movements, cash and credit ledgers, outbox rows and audit entries
+  together. The main process re-prices everything from the database; the
+  till's totals are never trusted. Prices are tax-inclusive; discounts are a
+  percentage XOR an amount, document discounts are spread over lines with the
+  largest-remainder method so the parts always add up to the centime.
+- **Idempotent.** Each attempt carries a `clientRequestId` (unique per store);
+  a retry returns the sale that already exists.
+- **FEFO.** Batches are consumed earliest-expiry first; expired batches are
+  skipped unless the user holds `pos.sell_expired`. A sale is never blocked by a
+  low count (stock may go negative; the alerts screen shows it).
+- **Voids and returns are new documents** with negative quantities, pointing at
+  the original (`original_sale_id`, `original_line_id`). A sale can be voided once
+  and only if nothing was returned; return quantity can't exceed what is left.
+  Refunds go back as cash-out or card; the credit part reduces the customer's debt.
+- **Shifts.** Expected cash = SUM of the shift's `cash_movements`; closing stores
+  counted vs expected. One open shift per till; cashiers sell only into their own.
+- **Scanner.** `ScanDetector` (shared, pure) treats keys arriving within 50 ms and
+  ended by Enter as a scan. Scale labels (EAN-13, prefix `2`) carry weight in
+  grams or a price in dinars; the PLU is registered as a normal barcode.
+- **Read-only mode.** Every channel that changes shop data refuses with
+  `READ_ONLY_MODE` once the trial has ended without a licence (`WRITE_CHANNELS`).
+
 ### The sync outbox
 
 Every change to a synced table writes one `sync_outbox` row **inside the same
@@ -205,8 +230,8 @@ The full threat model is in [`threat-model.md`](./threat-model.md).
 |---|---|---|
 | **P1-M1** | monorepo, DB + migrations, i18n, login/roles, audit | ✅ done |
 | **P1-M2** | products, categories, stock ledger, stock-take, CSV/Excel import | ✅ done |
-| P1-M3 | POS, barcode scanner, payments, shifts | next |
-| P1-M4 | receipt + label printing, cash drawer | |
+| **P1-M3** | POS, barcode scanner, payments, shifts | ✅ done |
+| P1-M4 | receipt + label printing, cash drawer | next |
 | P1-M5 | purchases, suppliers, customer credit | |
 | P1-M6 | reports, dashboard, backups | |
 | P1-M7 | licensing, NSIS installer, USB_PACKAGE | |

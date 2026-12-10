@@ -19,6 +19,21 @@ import type {
   AuditEntry,
   AuthSession,
   BarcodeHit,
+  CashMovementInput,
+  CloseShiftInput,
+  CustomerInput,
+  CustomerSummary,
+  FinalizeSaleInput,
+  HeldCartSummary,
+  HoldCartInput,
+  PosLookup,
+  ReturnSaleInput,
+  SaleDetail,
+  SaleFilter,
+  SaleListItem,
+  ShiftSummary,
+  ShiftView,
+  VoidSaleInput,
   Category,
   ImportCommitResult,
   ImportMapping,
@@ -279,6 +294,26 @@ export interface ApiMap {
 
   'files:saveAs': { req: SaveFileRequest; res: SaveFileResponse };
 
+  'pos:lookup': { req: { code: string }; res: PosLookup };
+  'pos:quickPicks': { req: void; res: ProductListItem[] };
+  'sales:finalize': { req: FinalizeSaleInput; res: SaleDetail };
+  'sales:get': { req: { id: string }; res: SaleDetail };
+  'sales:list': { req: SaleFilter; res: SaleListItem[] };
+  'sales:void': { req: VoidSaleInput; res: SaleDetail };
+  'sales:return': { req: ReturnSaleInput; res: SaleDetail };
+  'shifts:current': { req: void; res: ShiftView | null };
+  'shifts:open': { req: { openingCashCentimes: number; note?: string | null }; res: ShiftView };
+  'shifts:close': { req: CloseShiftInput; res: ShiftSummary };
+  'shifts:cash': { req: CashMovementInput; res: ShiftSummary };
+  'shifts:summary': { req: { shiftId: string }; res: ShiftSummary };
+  'shifts:list': { req: void; res: ShiftView[] };
+  'carts:hold': { req: HoldCartInput; res: HeldCartSummary };
+  'carts:list': { req: void; res: HeldCartSummary[] };
+  'carts:resume': { req: { id: string }; res: { payload: string } };
+  'carts:discard': { req: { id: string }; res: void };
+  'customers:search': { req: { query: string }; res: CustomerSummary[] };
+  'customers:create': { req: CustomerInput; res: CustomerSummary };
+
   'license:status': { req: void; res: LicenseStatus };
   'sync:status': { req: void; res: SyncStatus };
 }
@@ -339,6 +374,25 @@ export const CHANNELS = [
   'import:drop',
   'import:template',
   'files:saveAs',
+  'pos:lookup',
+  'pos:quickPicks',
+  'sales:finalize',
+  'sales:get',
+  'sales:list',
+  'sales:void',
+  'sales:return',
+  'shifts:current',
+  'shifts:open',
+  'shifts:close',
+  'shifts:cash',
+  'shifts:summary',
+  'shifts:list',
+  'carts:hold',
+  'carts:list',
+  'carts:resume',
+  'carts:discard',
+  'customers:search',
+  'customers:create',
   'license:status',
   'sync:status',
 ] as const satisfies readonly Channel[];

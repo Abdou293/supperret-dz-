@@ -50,6 +50,7 @@ export const AUDIT_ACTIONS = {
   stocktakeCancelled: 'stock.stocktake_cancelled',
 
   // Partners
+  customerCreated: 'customer.created',
   creditLimitChanged: 'customer.credit_limit_changed',
   debtWrittenOff: 'customer.debt_written_off',
 

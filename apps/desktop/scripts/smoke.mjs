@@ -233,6 +233,63 @@ try {
   await win.locator('.modal').getByRole('button', { name: 'تطبيق الجرد' }).click();
   await win.waitForSelector('text=تم تطبيق الجرد', { timeout: 10000 });
 
+  // --- Point of sale: shift, scan, pay, hold/resume, return, close -----------
+  await win.getByRole('button', { name: 'نقطة البيع' }).first().click();
+  await win.waitForSelector('text=فتح وردية');
+  await win.screenshot({ path: join(shots, '24-pos-open-shift.png') });
+  await win.fill('input[inputmode=decimal]', '1000');
+  await win.getByRole('button', { name: 'فتح الوردية' }).click();
+  await win.waitForSelector('[data-testid=pos]');
+  await win.waitForTimeout(300);
+  // A scanner is a fast keyboard: 5 ms per key, then Enter.
+  const scan = async (code) => { await win.keyboard.type(code, { delay: 5 }); await win.keyboard.press('Enter'); };
+  await scan('6130000000012');
+  await win.waitForSelector('[data-testid=cart-line]', { timeout: 10000 });
+  await scan('6130000000012');
+  await win.waitForFunction(() => document.querySelectorAll('[data-testid=cart-line]').length === 1);
+  const searchValue = await win.locator('input.input').first().inputValue();
+  if (searchValue !== '') fail(`scanned digits leaked into the search box: "${searchValue}"`);
+  await win.screenshot({ path: join(shots, '25-pos-cart.png') });
+  await win.keyboard.press('F8');
+  await win.waitForSelector('[data-testid=pay-due]');
+  await win.screenshot({ path: join(shots, '26-pos-pay.png') });
+  await win.keyboard.press('Enter');
+  await win.waitForSelector('[data-testid=sale-done]', { timeout: 10000 });
+  await win.screenshot({ path: join(shots, '27-pos-done.png') });
+  await win.getByRole('button', { name: 'بيع جديد' }).click();
+  // Hold and resume.
+  await scan('6130000000012');
+  await win.waitForSelector('[data-testid=cart-line]');
+  await win.keyboard.press('F5');
+  await win.waitForFunction(() => document.querySelectorAll('[data-testid=cart-line]').length === 0);
+  await win.keyboard.press('F6');
+  await win.locator('.modal').getByRole('button', { name: 'استرجاع' }).first().click();
+  await win.waitForSelector('[data-testid=cart-line]');
+  await win.keyboard.press('F8');
+  await win.waitForSelector('[data-testid=pay-due]');
+  await win.keyboard.press('Enter');
+  await win.waitForSelector('[data-testid=sale-done]', { timeout: 10000 });
+  await win.getByRole('button', { name: 'بيع جديد' }).click();
+  // Return one item of receipt 1.
+  await win.keyboard.press('F9');
+  await win.fill('input[inputmode=numeric]', '1');
+  await win.getByRole('button', { name: 'بحث' }).last().click();
+  await win.waitForSelector('.modal table.table input');
+  await win.locator('.modal table.table input').first().fill('1');
+  await win.locator('.modal').getByText('السبب').locator('..').locator('input').fill('تالف');
+  await win.screenshot({ path: join(shots, '28-pos-return.png') });
+  await win.getByRole('button', { name: 'إرجاع المحدد' }).click();
+  await win.waitForSelector('text=تم — وصل رقم', { timeout: 10000 });
+  // Shift summary and closing.
+  await win.getByRole('button', { name: 'الوردية' }).first().click();
+  await win.waitForSelector('[data-testid=expected-cash]');
+  await win.screenshot({ path: join(shots, '29-pos-shift.png') });
+  await win.locator('.modal input[inputmode=decimal]').last().fill('0');
+  await win.getByRole('button', { name: 'إغلاق الوردية' }).click();
+  await win.waitForSelector('[data-testid=shift-diff]', { timeout: 10000 });
+  await win.screenshot({ path: join(shots, '30-pos-shift-closed.png') });
+  await win.getByRole('button', { name: 'تأكيد' }).click();
+
   // --- Settings + French -------------------------------------------------
   await win.getByRole('button', { name: 'الإعدادات' }).first().click();
   await win.waitForSelector('#lang');

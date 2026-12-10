@@ -21,6 +21,11 @@ import { completeFirstRun, readStore, updateStore } from '../services/store.serv
 import { login, logout, loginCandidates, requirePermission, unlockUser } from '../services/auth.service.js';
 import { changePin, createUser, listUsers, updateUser } from '../services/users.service.js';
 import { countAudit, listAudit, AUDIT_ACTIONS, writeAudit } from '../services/audit.service.js';
+import { lookupCode, quickPicks } from '../services/pos.service.js';
+import { finalizeSale, getSale, listSales, returnSale, voidSale } from '../services/sales.service.js';
+import { addCashMovement, closeShift, currentShift, getShiftSummary, listShifts, openShift } from '../services/shifts.service.js';
+import { discardCart, holdCart, listHeldCarts, resumeCart } from '../services/carts.service.js';
+import { createCustomer, searchCustomers } from '../services/customers.service.js';
 import type { AppRuntime } from '../app-runtime.js';
 import type { Channel, RequestOf, ResponseOf } from '../../preload/api.js';
 
@@ -385,10 +390,74 @@ export const handlers: HandlerMap = {
     return { saved: savedAs !== null, fileName: savedAs === null ? null : (savedAs.split(/[\\/]/).pop() ?? null) };
   },
 
+  'pos:lookup': (app, input) => {
+    requirePermission(app.currentSession(), 'pos.sell');
+    return lookupCode(app.ctx, input.code);
+  },
+  'pos:quickPicks': (app) => {
+    requirePermission(app.currentSession(), 'pos.sell');
+    return quickPicks(app.ctx);
+  },
+  'sales:finalize': (app, input) => finalizeSale(app.ctx, input, requirePermission(app.currentSession(), 'pos.sell')),
+  'sales:get': (app, input) => {
+    requireAny(app.currentSession(), ['pos.sell', 'pos.return', 'pos.void_sale', 'pos.reprint_receipt']);
+    return getSale(app.ctx, input.id);
+  },
+  'sales:list': (app, input) => {
+    const session = requireAny(app.currentSession(), ['pos.sell', 'pos.return', 'pos.void_sale', 'pos.reprint_receipt']);
+    return listSales(app.ctx, input, session);
+  },
+  'sales:void': (app, input) => voidSale(app.ctx, input, requirePermission(app.currentSession(), 'pos.void_sale')),
+  'sales:return': (app, input) => returnSale(app.ctx, input, requirePermission(app.currentSession(), 'pos.return')),
+  'shifts:current': (app) => {
+    requireAny(app.currentSession(), ['pos.sell', 'shift.open', 'shift.close']);
+    return currentShift(app.ctx);
+  },
+  'shifts:open': (app, input) => openShift(app.ctx, input, requirePermission(app.currentSession(), 'shift.open')),
+  'shifts:close': (app, input) => closeShift(app.ctx, input, requirePermission(app.currentSession(), 'shift.close')),
+  'shifts:cash': (app, input) => {
+    const session = requireAny(app.currentSession(), ['shift.cash_in', 'shift.cash_out']);
+    return addCashMovement(app.ctx, input, session);
+  },
+  'shifts:summary': (app, input) => {
+    const session = requireAny(app.currentSession(), ['pos.sell', 'shift.close', 'shift.view_others']);
+    return getShiftSummary(app.ctx, input.shiftId, session);
+  },
+  'shifts:list': (app) => {
+    const session = requireAny(app.currentSession(), ['shift.close', 'shift.view_others']);
+    return listShifts(app.ctx, session);
+  },
+  'carts:hold': (app, input) => holdCart(app.ctx, input, requirePermission(app.currentSession(), 'pos.hold_cart')),
+  'carts:list': (app) => {
+    requirePermission(app.currentSession(), 'pos.hold_cart');
+    return listHeldCarts(app.ctx);
+  },
+  'carts:resume': (app, input) => ({ payload: resumeCart(app.ctx, input.id, requirePermission(app.currentSession(), 'pos.hold_cart')) }),
+  'carts:discard': (app, input) => {
+    discardCart(app.ctx, input.id, requirePermission(app.currentSession(), 'pos.hold_cart'));
+  },
+  'customers:search': (app, input) => {
+    requireAny(app.currentSession(), ['customer.view', 'pos.sell']);
+    return searchCustomers(app.ctx, input.query);
+  },
+  'customers:create': (app, input) => createCustomer(app.ctx, input, requirePermission(app.currentSession(), 'customer.manage')),
+
   'license:status': (app) => app.licenseStatus(),
 
   'sync:status': (app) => app.syncStatus(),
 };
+
+/** Channels that change shop data: refused once the trial has ended without a licence. */
+const WRITE_CHANNELS: ReadonlySet<Channel> = new Set<Channel>([
+  'categories:save', 'categories:delete', 'products:create', 'products:update', 'products:delete',
+  'stock:receive', 'stock:adjust', 'stock:waste',
+  'stocktake:start', 'stocktake:count', 'stocktake:clear', 'stocktake:apply', 'stocktake:cancel',
+  'import:commit',
+  'sales:finalize', 'sales:void', 'sales:return',
+  'shifts:open', 'shifts:close', 'shifts:cash',
+  'carts:hold', 'carts:resume', 'carts:discard',
+  'customers:create',
+]);
 
 /** Runs a handler and wraps the outcome for the wire. Never throws. */
 export async function callHandler<K extends Channel>(
@@ -408,6 +477,9 @@ export async function callHandler<K extends Channel>(
     };
   }
   try {
+    if (WRITE_CHANNELS.has(channel) && app.licenseStatus().readOnly) {
+      throw new AppError('READ_ONLY_MODE', 'the trial has ended: the app is read-only', { messageKey: 'errors.read_only_mode' });
+    }
     const data = await handler(app, payload);
     return { ok: true, data };
   } catch (error) {

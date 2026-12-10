@@ -17,3 +17,6 @@ export * from './types.js';
 export * from './barcode.js';
 export * from './csv.js';
 export * from './catalog.js';
+export * from './sale-math.js';
+export * from './scanner.js';
+export * from './pos.js';

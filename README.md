@@ -55,9 +55,14 @@ by `apps/desktop/scripts/run-vitest.mjs`.
   the stock ledger with batches and expiry dates, receiving, adjustments, waste,
   stock-take with variances, stock alerts, cost prices hidden from users without
   the right, and import from Excel/CSV with a preview and a per-row error report.
+- **M3:** the till: scanner detection (fast keys + Enter), weighed-scale and
+  price-label barcodes, cart with discounts and price override (by permission),
+  cash / card / mixed / credit ("كريدي") payments, shifts with cash count,
+  held carts, returns and voids as new documents, F-keys, and a scanner
+  simulator for testing without hardware.
 
-Verified by: `npm run lint` clean, `npm run typecheck` clean, **356 tests
-passing** (110 shared + 246 desktop), `npm run build` succeeding, and a
+Verified by: `npm run lint` clean, `npm run typecheck` clean, **412 tests
+passing** (148 shared + 264 desktop), `npm run build` succeeding, and a
 Playwright smoke test that drives the real built application end to end.
 
 See `docs/architecture.md` for the milestone table.

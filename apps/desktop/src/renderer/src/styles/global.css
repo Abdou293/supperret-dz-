@@ -805,3 +805,20 @@ button {
 @media (max-width: 1100px) {
   .form-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* ---- Point of sale ---- */
+.pos { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: var(--s-5); align-items: start; }
+.pos-cart { max-height: calc(100vh - 360px); min-height: 200px; overflow: auto; }
+.pos-total { font-size: 2.4rem; font-weight: 800; text-align: center; padding-block: var(--s-3); font-variant-numeric: tabular-nums; }
+.pos-total-big { font-size: 3rem; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
+.pos-change { text-align: center; font-size: 1.5rem; color: var(--c-ok, #1a7f37); }
+.pos-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); }
+.pos-quick { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: var(--s-2); }
+.pos-quick-btn { display: flex; flex-direction: column; gap: 2px; align-items: center; padding: var(--s-3); border: 1px solid var(--c-border); border-radius: var(--r-md); background: var(--c-surface); cursor: pointer; font: inherit; color: inherit; }
+.pos-quick-btn:hover { background: var(--c-surface-2); }
+.pos-hits { position: absolute; inset-inline: 0; top: 100%; z-index: 20; background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--r-md); box-shadow: var(--shadow-md, 0 6px 20px rgba(0,0,0,.15)); }
+.pos-hit { display: flex; gap: var(--s-3); align-items: center; width: 100%; padding: var(--s-3); border: 0; border-block-end: 1px solid var(--c-border); background: transparent; font: inherit; color: inherit; cursor: pointer; text-align: start; }
+.pos-hit:hover { background: var(--c-surface-2); }
+.link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--c-primary); cursor: pointer; text-decoration: underline dotted; }
+.kbd { font-size: .7rem; opacity: .7; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; margin-inline-start: 6px; }
+@media (max-width: 1000px) { .pos { grid-template-columns: 1fr; } }
