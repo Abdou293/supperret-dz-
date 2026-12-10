@@ -34,7 +34,7 @@ interface NavEntry {
 
 const NAV: NavEntry[] = [
   { route: 'home', icon: '🏠', labelKey: 'nav.home', permission: null, milestone: null },
-  { route: 'pos', icon: '🧾', labelKey: 'nav.pos', permission: 'pos.sell' },
+  { route: 'pos', icon: '🧾', labelKey: 'nav.pos', permission: 'pos.sell', milestone: null },
   { route: 'products', icon: '📦', labelKey: 'nav.products', permission: 'product.view', milestone: null },
   { route: 'stock', icon: '📊', labelKey: 'nav.stock', permission: 'stock.view', milestone: null },
   { route: 'purchases', icon: '🚚', labelKey: 'nav.purchases', permission: 'stock.receive', milestone: 'P1-M5' },

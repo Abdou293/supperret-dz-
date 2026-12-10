@@ -42,7 +42,7 @@ describe('finalizeSale', () => {
     expect(stockOf(ctx, p.id)).toBe(8_000);
     const sum = shiftSummary(ctx, d.shiftId as string);
     expect(sum.expectedCashCentimes).toBe(128_000);
-    expect(checkIntegrity(ctx.db, ctx.storeId as string).ok).toBe(true);
+    expect(checkIntegrity(ctx.db).ok).toBe(true);
   });
 
   it('is idempotent on clientRequestId', () => {
@@ -163,7 +163,7 @@ describe('returns and voids', () => {
     expect(getSale(ctx, d.id).lines[0]?.returnedQtyThousandths).toBe(3_000);
     expect(shiftSummary(ctx, d.shiftId as string).expectedCashCentimes).toBe(100_000);
     expect(() => voidSale(ctx, { clientRequestId: uuidv7(), saleId: d.id, reason: 'x' }, s)).toThrow();
-    expect(checkIntegrity(ctx.db, ctx.storeId as string).ok).toBe(true);
+    expect(checkIntegrity(ctx.db).ok).toBe(true);
   });
 
   it('void reverses everything once; credit comes off the account', () => {
