@@ -297,6 +297,7 @@
     "license_invalid": "Licence invalide",
     "license_expired": "Licence expirée",
     "read_only_mode": "Le logiciel est en lecture seule",
+    "demo_limit": "Limite de ventes de la démo atteinte. Activez la licence pour un usage réel.",
     "db_busy": "Base de données occupée, réessayez",
     "db_corrupt": "Base de données corrompue",
     "db_newer_than_app": "La base est plus récente que le logiciel. Installez la nouvelle version.",

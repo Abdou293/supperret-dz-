@@ -7,7 +7,7 @@ import { ensureDeviceId, getMeta, META_KEYS, setMeta } from './services/meta.ser
 import { readSettings } from './services/settings.service.js';
 import { readStore } from './services/store.service.js';
 import { applyPendingRestore } from './services/backup.service.js';
-import { demoDataDir, isDemoDatabase, populateDemo } from './services/demo.service.js';
+import { demoDataDir, isDemoDatabase, populateDemo, resetDemoFolder } from './services/demo.service.js';
 import { currentLicense } from './services/license.service.js';
 import { outboxCounts } from './services/outbox.service.js';
 import { AUDIT_ACTIONS, writeAudit } from './services/audit.service.js';
@@ -122,6 +122,8 @@ export class AppRuntime {
     quickStart?: boolean;
   }): AppRuntime {
     const rootDataDir = options.dataDir ?? resolveDataDir();
+    // The demo is disposable: every visit starts from a fresh fake shop, so it can never serve as a free real POS.
+    if (options.demo === true) resetDemoFolder(rootDataDir);
     const paths = ensureAppDirs(appPaths(options.demo === true ? demoDataDir(rootDataDir) : rootDataDir));
     const log = createLogger({ dir: paths.logsDir, name: 'app' }).child('runtime');
 

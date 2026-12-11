@@ -39,6 +39,20 @@ export function setDemoRequested(rootDataDir: string, on: boolean): void {
 export function demoDataDir(rootDataDir: string): string {
   return join(rootDataDir, 'demo');
 }
+/** Deletes the previous demo shop (never the real data root itself). */
+export function resetDemoFolder(rootDataDir: string): void {
+  rmSync(demoDataDir(rootDataDir), { recursive: true, force: true });
+}
+
+/** Max sales per demo visit: enough to learn the till, useless as a real shop's till. */
+export const DEMO_MAX_SALES = 25;
+let demoSales = 0;
+export function demoSaleAllowed(ctx: Pick<AppContext, 'db'>): boolean {
+  if (!isDemoDatabase(ctx)) return true;
+  demoSales += 1;
+  return demoSales <= DEMO_MAX_SALES;
+}
+
 export function isDemoDatabase(ctx: Pick<AppContext, 'db'>): boolean {
   return getMeta(ctx.db, DEMO_META_KEY) === '1';
 }

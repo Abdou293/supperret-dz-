@@ -34,7 +34,7 @@ import { createBackup, listBackups, readBackup, stageRestore } from '../services
 import { exportFileName, tableToCsvBytes, tableToHtml, tableToXlsx, validateTable } from '../services/export.service.js';
 import { statSync, readFileSync } from 'node:fs';
 import { activateLicense } from '../services/license.service.js';
-import { setDemoRequested } from '../services/demo.service.js';
+import { demoSaleAllowed, setDemoRequested } from '../services/demo.service.js';
 import type { AppRuntime } from '../app-runtime.js';
 import type { Channel, RequestOf, ResponseOf } from '../../preload/api.js';
 
@@ -522,7 +522,11 @@ export const handlers: HandlerMap = {
     requirePermission(app.currentSession(), 'pos.sell');
     return quickPicks(app.ctx);
   },
-  'sales:finalize': (app, input) => finalizeSale(app.ctx, input, requirePermission(app.currentSession(), 'pos.sell')),
+  'sales:finalize': (app, input) => {
+    const session = requirePermission(app.currentSession(), 'pos.sell');
+    if (!demoSaleAllowed(app.ctx)) throw new AppError('LICENSE_EXPIRED', 'demo sales limit reached', { messageKey: 'errors.demo_limit' });
+    return finalizeSale(app.ctx, input, session);
+  },
   'sales:get': (app, input) => {
     requireAny(app.currentSession(), ['pos.sell', 'pos.return', 'pos.void_sale', 'pos.reprint_receipt']);
     return getSale(app.ctx, input.id);

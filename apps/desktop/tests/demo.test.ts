@@ -64,3 +64,14 @@ describe('demo mode', () => {
     expect(isDemoRequested(dir)).toBe(false);
   });
 });
+
+describe('demo restrictions', () => {
+  it('starts every visit from a fresh fake shop, so nothing typed in the demo survives', () => {
+    dir = mkdtempSync(join(tmpdir(), 'gpos-demo-'));
+    app = AppRuntime.start({ appVersion: '0.0.0-test', dataDir: dir, platform: platform(), demo: true });
+    app.db.prepare("UPDATE products SET name_ar = 'MARKER' WHERE id = (SELECT id FROM products LIMIT 1)").run();
+    app.shutdown();
+    app = AppRuntime.start({ appVersion: '0.0.0-test', dataDir: dir, platform: platform(), demo: true });
+    expect((app.db.prepare("SELECT COUNT(*) c FROM products WHERE name_ar = 'MARKER'").get() as { c: number }).c).toBe(0);
+  });
+});
