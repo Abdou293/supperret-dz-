@@ -15,6 +15,12 @@ psqlc() { run "psql -h $dir -p 54329 -U postgres -v ON_ERROR_STOP=1 -q $*"; }
 echo "create database t;" > "$dir/c.sql"; chmod 644 "$dir/c.sql"; psqlc -d postgres -f "$dir/c.sql" >/dev/null
 psqlc -d t -f "$here/auth_stub.sql" >/dev/null
 for f in "$here"/../migrations/*.sql; do psqlc -d t -f "$f" >/dev/null; done
-out="$(psqlc -d t -f "$here/rls_admin.sql" 2>&1)" || { echo "$out" | tail -20; echo "RESULT: FAIL"; exit 1; }
-echo "$out" | grep -c "NOTICE:  ok" | xargs echo "checks passed:"
-echo "$out" | grep -q "ALL RLS CHECKS PASSED" && echo "RESULT: PASS" || { echo "RESULT: FAIL"; exit 1; }
+total=0
+for t in "$here"/rls_*.sql; do
+  out="$(psqlc -d t -f "$t" 2>&1)" || { echo "$out" | tail -20; echo "RESULT: FAIL ($(basename "$t"))"; exit 1; }
+  n="$(echo "$out" | grep -c "NOTICE:  ok" || true)"; total=$((total + n))
+  echo "$out" | grep -q "ALL RLS CHECKS PASSED" || { echo "$out" | tail -20; echo "RESULT: FAIL ($(basename "$t"))"; exit 1; }
+  echo "  $(basename "$t"): $n checks"
+done
+echo "checks passed: $total"
+echo "RESULT: PASS"

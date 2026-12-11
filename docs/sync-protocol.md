@@ -172,3 +172,27 @@ the automated test suite logs in as owner A and asserts a count of 0 for every
 table, every view, every Edge Function and a Realtime subscription belonging to
 owner B. The spec calls this the most important security requirement, and it is
 treated as a release blocker.
+
+## Several tills in one shop (added in P2-M1)
+
+The original design only uploaded. For two or more PCs to share stock, sales and
+customers, each till ALSO pulls what the other tills of the same store changed:
+
+```
+sync_pull_peers(store_id, owner_id, device_id, since_server_seq)
+  -> rows written by OTHER devices of this store (never users / audit_log)
+```
+
+- Cloud stores the latest state per `(store_id, table_name, row_id)` in `sync_rows`
+  and stamps every change with a global `server_seq`; each till keeps its own cursor.
+- Stock is rebuilt from the append-only `stock_movements` ledger, so two tills
+  selling the same product both reduce stock (no overwrite).
+- Needs internet (eventually consistent, seconds to minutes). Each till still
+  works fully offline.
+- **Known work for the desktop milestone (P2-M2):** `receipt_no` is a per-till
+  counter and is `UNIQUE(store_id, receipt_no)` locally. Two tills would both issue
+  receipt 1. Fix: receipt numbers become `<till prefix>-<n>`.
+- Admins have NO policy on business tables: the vendor cannot read a shop's sales.
+
+Schema: `supabase/migrations/20261211000002_sync_core.sql`.
+Tests: `bash supabase/tests/run.sh` (70 checks on throw-away local Postgres).
