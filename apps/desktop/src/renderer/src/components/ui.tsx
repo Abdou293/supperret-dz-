@@ -91,7 +91,7 @@ export function TextInput({
   invalid?: boolean;
   autoFocus?: boolean;
   maxLength?: number;
-  type?: 'text' | 'password' | 'tel' | 'number';
+  type?: 'text' | 'password' | 'tel' | 'number' | 'date';
   inputMode?: 'text' | 'numeric' | 'tel' | 'decimal';
   disabled?: boolean;
 }): ReactNode {

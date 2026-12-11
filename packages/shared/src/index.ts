@@ -23,3 +23,4 @@ export * from './pos.js';
 export * from './barcode-svg.js';
 export * from './receipt.js';
 export * from './partners.js';
+export * from './reports.js';

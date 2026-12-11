@@ -2,6 +2,7 @@ import { writeFile } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, shell, type BrowserWindowConstructorOptions } from 'electron';
 import { AppRuntime, type PlatformAdapter } from './app-runtime.js';
+import { maybeAutoBackup } from './services/backup.service.js';
 import { registerIpc } from './ipc/register.js';
 import type { EventName, EventPayloads } from '../preload/api.js';
 
@@ -21,6 +22,7 @@ if (!app.requestSingleInstanceLock()) {
 let mainWindow: BrowserWindow | null = null;
 let runtime: AppRuntime | null = null;
 let unregisterIpc: (() => void) | null = null;
+let backupTimer: NodeJS.Timeout | null = null;
 
 function platformAdapter(): PlatformAdapter {
   return {
@@ -65,6 +67,24 @@ function platformAdapter(): PlatformAdapter {
     listPrinters: async () => {
       if (mainWindow === null || mainWindow.isDestroyed()) return [];
       return (await mainWindow.webContents.getPrintersAsync()).map((p) => p.name);
+    },
+    htmlToPdf: async (html) => {
+      const win = new BrowserWindow({ show: false, webPreferences: { sandbox: true, javascript: false } });
+      try {
+        await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+        return new Uint8Array(await win.webContents.printToPDF({ pageSize: 'A4', printBackground: true, preferCSSPageSize: true }));
+      } finally {
+        win.destroy();
+      }
+    },
+    pickDatabaseFile: async () => {
+      const options = { properties: ['openFile' as const], filters: [{ name: 'GroceryPOS backup', extensions: ['db'] }] };
+      const choice = mainWindow !== null && !mainWindow.isDestroyed() ? await dialog.showOpenDialog(mainWindow, options) : await dialog.showOpenDialog(options);
+      return choice.canceled ? null : (choice.filePaths[0] ?? null);
+    },
+    relaunch: () => {
+      app.relaunch();
+      app.quit(); // runs before-quit, so the database is closed cleanly before the swap
     },
     emit: <E extends EventName>(event: E, payload: EventPayloads[E]) => {
       if (mainWindow !== null && !mainWindow.isDestroyed()) {
@@ -142,6 +162,15 @@ app.whenReady().then(
 
     mainWindow = createWindow();
 
+    // Daily automatic backup: once at start, then an hourly check (only acts when the last one is old).
+    const autoBackup = (): void => {
+      const rt = runtime;
+      if (rt === null) return;
+      maybeAutoBackup(rt.ctx).catch((error: unknown) => rt.ctx.log.error('auto backup failed', { error: String(error) }));
+    };
+    setTimeout(autoBackup, 15_000);
+    backupTimer = setInterval(autoBackup, 3_600_000);
+
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) mainWindow = createWindow();
     });
@@ -169,6 +198,7 @@ app.on('window-all-closed', () => {
  * next launch knows whether to run the full integrity check.
  */
 app.on('before-quit', () => {
+  if (backupTimer !== null) clearInterval(backupTimer);
   unregisterIpc?.();
   unregisterIpc = null;
   runtime?.shutdown();

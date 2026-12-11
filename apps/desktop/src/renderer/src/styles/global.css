@@ -822,3 +822,9 @@ button {
 .link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--c-primary); cursor: pointer; text-decoration: underline dotted; }
 .kbd { font-size: .7rem; opacity: .7; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; margin-inline-start: 6px; }
 @media (max-width: 1000px) { .pos { grid-template-columns: 1fr; } }
+
+.dash-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--s-4); }
+.week-bars { display: flex; align-items: flex-end; gap: var(--s-2); height: 140px; }
+.week-bar { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; }
+.week-bar-fill { width: 100%; background: var(--c-primary, #15803d); border-radius: 4px 4px 0 0; min-height: 2px; }
+tfoot th { border-top: 2px solid var(--c-border); }

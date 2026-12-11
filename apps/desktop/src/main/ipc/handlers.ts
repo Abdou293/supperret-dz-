@@ -29,6 +29,9 @@ import { discardCart, holdCart, listHeldCarts, resumeCart } from '../services/ca
 import { collectDebt, createCustomer, customerStatement, listCustomers, searchCustomers, setCreditLimit, updateCustomer, writeOffDebt } from '../services/customers.service.js';
 import { listSuppliers, paySupplier, saveSupplier, supplierStatement } from '../services/suppliers.service.js';
 import { createPurchase, getPurchase, listPurchases } from '../services/purchases.service.js';
+import { cashReport, dashboard, debtsReport, productsReport, salesReport, stockReport, type ReportViewer } from '../services/reports.service.js';
+import { createBackup, listBackups, readBackup, stageRestore } from '../services/backup.service.js';
+import { exportFileName, tableToCsvBytes, tableToHtml, tableToXlsx, validateTable } from '../services/export.service.js';
 import type { AppRuntime } from '../app-runtime.js';
 import type { Channel, RequestOf, ResponseOf } from '../../preload/api.js';
 
@@ -417,6 +420,66 @@ export const handlers: HandlerMap = {
   'drawer:open': async (app) => {
     await openDrawer(app.ctx, app.platform, requirePermission(app.currentSession(), 'pos.open_drawer'));
   },
+  'dashboard:get': (app) => {
+    requirePermission(app.currentSession(), 'report.sales');
+    return dashboard(app.ctx, viewerOf(app));
+  },
+  'reports:sales': (app, input) => {
+    requirePermission(app.currentSession(), 'report.sales');
+    return salesReport(app.ctx, input, viewerOf(app));
+  },
+  'reports:products': (app, input) => {
+    requirePermission(app.currentSession(), 'report.sales');
+    return productsReport(app.ctx, input, viewerOf(app));
+  },
+  'reports:stock': (app) => {
+    requirePermission(app.currentSession(), 'report.stock');
+    return stockReport(app.ctx, viewerOf(app));
+  },
+  'reports:cash': (app, input) => {
+    requirePermission(app.currentSession(), 'report.cash');
+    return cashReport(app.ctx, input);
+  },
+  'reports:debts': (app) => {
+    requirePermission(app.currentSession(), 'report.sales');
+    return debtsReport(app.ctx);
+  },
+  'reports:export': async (app, input) => {
+    const session = requirePermission(app.currentSession(), 'report.export');
+    validateTable(input.table);
+    let bytes: Uint8Array;
+    if (input.format === 'xlsx') bytes = tableToXlsx(input.table);
+    else if (input.format === 'csv') bytes = tableToCsvBytes(input.table);
+    else if (input.format === 'pdf') {
+      if (app.platform.htmlToPdf === undefined) throw new AppError('VALIDATION', 'pdf not available', { messageKey: 'reports.error.no_pdf' });
+      bytes = await app.platform.htmlToPdf(tableToHtml(input.table));
+    } else throw new AppError('VALIDATION', 'bad format', { messageKey: 'validation.invalid' });
+    const { savedAs } = await app.platform.saveFile({ suggestedName: exportFileName(input.table.title, input.format, new Date().toISOString().slice(0, 10)), bytes, defaultDir: app.paths.exportsDir });
+    writeAudit(app.ctx, { action: AUDIT_ACTIONS.reportExported, userId: session.userId, userName: session.userName, entityTable: null, entityId: null, metadata: { title: input.table.title.slice(0, 80), format: input.format, saved: savedAs !== null } });
+    return { saved: savedAs !== null, fileName: savedAs === null ? null : (savedAs.split(/[\\/]/).pop() ?? null) };
+  },
+  'backup:list': (app) => {
+    requirePermission(app.currentSession(), 'backup.create');
+    return listBackups(app.ctx);
+  },
+  'backup:create': (app) => createBackup(app.ctx, 'manual', requirePermission(app.currentSession(), 'backup.create')),
+  'backup:export': async (app, input) => {
+    requirePermission(app.currentSession(), 'backup.create');
+    const bytes = readBackup(app.ctx, input.fileName);
+    const { savedAs } = await app.platform.saveFile({ suggestedName: input.fileName, bytes, defaultDir: app.paths.exportsDir });
+    return { saved: savedAs !== null, fileName: savedAs === null ? null : (savedAs.split(/[\\/]/).pop() ?? null) };
+  },
+  'backup:restore': async (app, input) => {
+    const session = requirePermission(app.currentSession(), 'backup.restore');
+    if (input.fileName !== null) return { staged: true, ...(await stageRestore(app.ctx, { fileName: input.fileName }, session)) };
+    const picked = app.platform.pickDatabaseFile === undefined ? null : await app.platform.pickDatabaseFile();
+    if (picked === null) return { staged: false, storeName: null };
+    return { staged: true, ...(await stageRestore(app.ctx, { absolutePath: picked }, session)) };
+  },
+  'backup:restart': (app) => {
+    requirePermission(app.currentSession(), 'backup.restore');
+    app.platform.relaunch?.();
+  },
   'suppliers:list': (app, input) => {
     requirePermission(app.currentSession(), 'supplier.view');
     return listSuppliers(app.ctx, input.query ?? '', input.includeInactive === true);
@@ -506,6 +569,10 @@ export const handlers: HandlerMap = {
 };
 
 /** Channels that change shop data: refused once the trial has ended without a licence. */
+function viewerOf(app: AppRuntime): ReportViewer {
+  return { canSeeProfit: app.currentSession()?.permissions.includes('report.profit') === true };
+}
+
 const WRITE_CHANNELS: ReadonlySet<Channel> = new Set<Channel>([
   'categories:save', 'categories:delete', 'products:create', 'products:update', 'products:delete',
   'stock:receive', 'stock:adjust', 'stock:waste',

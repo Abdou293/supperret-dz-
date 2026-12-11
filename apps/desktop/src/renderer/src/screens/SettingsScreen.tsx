@@ -1,3 +1,4 @@
+import { BackupPanel } from './BackupPanel.jsx';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -14,6 +15,7 @@ import { Badge, Banner, Button, Card, Field, Select, TextInput } from '../compon
  * is always answerable.
  */
 export function SettingsScreen(): ReactNode {
+  const canBackup = usePermission('backup.create');
   const { t } = useTranslation();
   const settings = useAppStore((s) => s.settings);
   const setSettings = useAppStore((s) => s.setSettings);
@@ -252,6 +254,7 @@ export function SettingsScreen(): ReactNode {
           {integrity !== null && <Badge tone={integrity === t('settings.integrityOk') ? 'ok' : 'danger'}>{integrity}</Badge>}
         </div>
       </Card>
+      {canBackup && <BackupPanel />}
     </div>
   );
 }

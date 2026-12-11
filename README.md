@@ -66,6 +66,10 @@ by `apps/desktop/scripts/run-vitest.mjs`.
 - **M5:** purchase invoices (batch, expiry, cost, discount, paid now / owed),
   supplier accounts and payments (optionally from the cash drawer), customer
   accounts with credit limits, debt collection, write-offs and statements.
+- **M6:** a real dashboard (today, 7-day chart, top products, debts, last backup),
+  reports (sales, products, stock value, cash/shifts, debts) with Excel and PDF
+  export, and backups: daily automatic copy, manual copy, copy to USB, and a
+  safe restore that is checked first and applied at the next start.
 
 Verified by: `npm run lint` clean, `npm run typecheck` clean, **434 tests
 passing** (157 shared + 277 desktop), `npm run build` succeeding, and a

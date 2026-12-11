@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { StockAlertSummary } from '@grocerypos/shared';
+import type { DashboardData, StockAlertSummary } from '@grocerypos/shared';
 import { tryCall } from '../lib/api.js';
 import { useAppStore, useFormatContext } from '../store/app.store.js';
-import { formatMoney } from '../lib/format.js';
+import { formatDate, formatInteger, formatMoney } from '../lib/format.js';
 import { Badge, Banner, Button, Card } from '../components/ui.jsx';
 
 /**
@@ -23,6 +23,18 @@ export function HomeScreen(): ReactNode {
   const navigate = useAppStore((s) => s.navigate);
   const canSeeStock = session?.permissions.includes('stock.view') === true;
   const [alerts, setAlerts] = useState<StockAlertSummary | null>(null);
+  const [dash, setDash] = useState<DashboardData | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const r = await tryCall('dashboard:get');
+      if (!cancelled && r.ok) setDash(r.data);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!canSeeStock) return;
@@ -55,26 +67,65 @@ export function HomeScreen(): ReactNode {
 
       {license.readOnly && <Banner tone="danger">{t('license.readOnlyBanner')}</Banner>}
 
+      {dash !== null && (
       <div className="stat-grid">
         <Card tight>
           <div className="stat-label">{t('home.todaySales')}</div>
-          <div className="stat-value">{formatMoney(0, fmt)}</div>
+          <div className="stat-value" data-testid="dash-sales">{formatMoney(dash?.today.salesCentimes ?? 0, fmt)}</div>
         </Card>
         <Card tight>
           <div className="stat-label">{t('home.invoices')}</div>
-          <div className="stat-value">0</div>
+          <div className="stat-value">{formatInteger(dash?.today.invoices ?? 0, fmt)}</div>
         </Card>
-        {session?.permissions.includes('report.profit') === true && (
+        {dash?.today.profitCentimes != null && (
           <Card tight>
             <div className="stat-label">{t('home.profit')}</div>
-            <div className="stat-value">{formatMoney(0, fmt)}</div>
+            <div className="stat-value">{formatMoney(dash.today.profitCentimes, fmt)}</div>
           </Card>
         )}
         <Card tight>
           <div className="stat-label">{t('home.cash')}</div>
-          <div className="stat-value">{formatMoney(0, fmt)}</div>
+          <div className="stat-value">{dash?.drawerCentimes == null ? '—' : formatMoney(dash.drawerCentimes, fmt)}</div>
+        </Card>
+        <Card tight>
+          <div className="stat-label">{t('home.customersOwe')}</div>
+          <div className="stat-value">{formatMoney(dash?.customersOweCentimes ?? 0, fmt)}</div>
+        </Card>
+        <Card tight>
+          <div className="stat-label">{t('home.weOwe')}</div>
+          <div className="stat-value">{formatMoney(dash?.weOweCentimes ?? 0, fmt)}</div>
         </Card>
       </div>
+      )}
+
+      {dash !== null && (
+        <div className="dash-grid">
+          <Card title={t('home.last7Days')}>
+            <WeekBars days={dash.last7Days} />
+          </Card>
+          <Card title={t('home.topToday')}>
+            {dash.topProducts.length === 0 ? (
+              <p className="muted">{t('home.noSalesToday')}</p>
+            ) : (
+              <ol className="stack-sm">
+                {dash.topProducts.map((p) => (
+                  <li key={p.name} className="row-between"><span>{p.name}</span><strong>{formatMoney(p.revenueCentimes, fmt)}</strong></li>
+                ))}
+              </ol>
+            )}
+          </Card>
+          {session?.permissions.includes('backup.create') === true && (
+            <Card title={t('home.backup')}>
+              {dash.lastBackupAt === null ? (
+                <Banner tone="warn">{t('home.noBackupYet')}</Banner>
+              ) : (
+                <p>{t('home.lastBackup', { date: formatDate(dash.lastBackupAt, fmt) })}</p>
+              )}
+              <Button size="sm" onClick={() => navigate('settings')}>{t('nav.settings')}</Button>
+            </Card>
+          )}
+        </div>
+      )}
 
       {canSeeStock && alerts !== null && (
         <Card
@@ -129,6 +180,22 @@ export function HomeScreen(): ReactNode {
           {t('home.comingSoon')}
         </p>
       </Card>
+    </div>
+  );
+}
+
+/** Seven bars, scaled to the best day. Plain divs: no chart library, works offline and prints. */
+function WeekBars({ days }: { days: DashboardData['last7Days'] }): ReactNode {
+  const fmt = useFormatContext();
+  const max = Math.max(...days.map((d) => d.netCentimes), 1);
+  return (
+    <div className="week-bars" role="img" aria-label="7 days">
+      {days.map((d) => (
+        <div key={d.day} className="week-bar" title={`${formatDate(d.day, fmt)}: ${formatMoney(d.netCentimes, fmt)}`}>
+          <div className="week-bar-fill" style={{ height: `${Math.max((Math.max(d.netCentimes, 0) / max) * 100, 2)}%` }} />
+          <span className="xs muted">{d.day.slice(8)}</span>
+        </div>
+      ))}
     </div>
   );
 }

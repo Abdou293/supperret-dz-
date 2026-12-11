@@ -28,6 +28,16 @@ import type {
   PurchaseInput,
   PurchaseListItem,
   SupplierInput,
+  BackupInfo,
+  CashReport,
+  DashboardData,
+  DebtsReport,
+  ExportFormat,
+  ExportTable,
+  ProductsReport,
+  ReportPeriod,
+  SalesReport,
+  StockReport,
   SupplierPaymentInput,
   SupplierSummary,
   CloseShiftInput,
@@ -322,6 +332,18 @@ export interface ApiMap {
   'customers:collect': { req: CollectDebtInput; res: CustomerDetail };
   'customers:writeOff': { req: { id: string; amountCentimes: number; reason: string }; res: CustomerDetail };
   'customers:statement': { req: { id: string }; res: PartnerStatement<CustomerDetail> };
+  'dashboard:get': { req: void; res: DashboardData };
+  'reports:sales': { req: ReportPeriod; res: SalesReport };
+  'reports:products': { req: ReportPeriod; res: ProductsReport };
+  'reports:stock': { req: void; res: StockReport };
+  'reports:cash': { req: ReportPeriod; res: CashReport };
+  'reports:debts': { req: void; res: DebtsReport };
+  'reports:export': { req: { table: ExportTable; format: ExportFormat }; res: { saved: boolean; fileName: string | null } };
+  'backup:list': { req: void; res: BackupInfo[] };
+  'backup:create': { req: void; res: BackupInfo };
+  'backup:export': { req: { fileName: string }; res: { saved: boolean; fileName: string | null } };
+  'backup:restore': { req: { fileName: string | null }; res: { staged: boolean; storeName: string | null } };
+  'backup:restart': { req: void; res: void };
   'pos:lookup': { req: { code: string }; res: PosLookup };
   'pos:quickPicks': { req: void; res: ProductListItem[] };
   'sales:finalize': { req: FinalizeSaleInput; res: SaleDetail };
@@ -420,6 +442,18 @@ export const CHANNELS = [
   'customers:collect',
   'customers:writeOff',
   'customers:statement',
+  'dashboard:get',
+  'reports:sales',
+  'reports:products',
+  'reports:stock',
+  'reports:cash',
+  'reports:debts',
+  'reports:export',
+  'backup:list',
+  'backup:create',
+  'backup:export',
+  'backup:restore',
+  'backup:restart',
   'pos:lookup',
   'pos:quickPicks',
   'sales:finalize',

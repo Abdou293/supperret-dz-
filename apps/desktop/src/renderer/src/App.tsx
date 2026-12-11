@@ -11,11 +11,11 @@ import { AuditScreen } from './screens/AuditScreen.jsx';
 import { SettingsScreen } from './screens/SettingsScreen.jsx';
 import { ProductsScreen } from './screens/ProductsScreen.jsx';
 import { PosScreen } from './screens/PosScreen.jsx';
+import { ReportsScreen } from './screens/ReportsScreen.jsx';
 import { PurchasesScreen } from './screens/PurchasesScreen.jsx';
 import { CustomersScreen } from './screens/CustomersScreen.jsx';
 import { SuppliersScreen } from './screens/SuppliersScreen.jsx';
 import { StockScreen } from './screens/StockScreen.jsx';
-import { PlaceholderScreen } from './screens/PlaceholderScreen.jsx';
 
 /**
  * The application shell and the three gates every launch passes through:
@@ -43,7 +43,7 @@ const NAV: NavEntry[] = [
   { route: 'purchases', icon: '🚚', labelKey: 'nav.purchases', permission: 'stock.receive', milestone: null },
   { route: 'customers', icon: '👥', labelKey: 'nav.customers', permission: 'customer.view', milestone: null },
   { route: 'suppliers', icon: '🏭', labelKey: 'nav.suppliers', permission: 'supplier.view', milestone: null },
-  { route: 'reports', icon: '📈', labelKey: 'nav.reports', permission: 'report.sales', milestone: 'P1-M6' },
+  { route: 'reports', icon: '📈', labelKey: 'nav.reports', permission: 'report.sales', milestone: null },
   { route: 'users', icon: '🔑', labelKey: 'nav.users', permission: 'user.view', milestone: null },
   { route: 'audit', icon: '🛡️', labelKey: 'nav.audit', permission: 'report.audit', milestone: null },
   { route: 'settings', icon: '⚙️', labelKey: 'nav.settings', permission: null, milestone: null },
@@ -212,7 +212,7 @@ function ScreenFor({ route }: { route: Route }): ReactNode {
     case 'suppliers':
       return <SuppliersScreen />;
     case 'reports':
-      return <PlaceholderScreen titleKey="nav.reports" milestone="P1-M6" />;
+      return <ReportsScreen />;
     default:
       return <HomeScreen />;
   }

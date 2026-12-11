@@ -118,7 +118,15 @@
     "quickActions": "Actions rapides",
     "stockAlerts": "Alertes de stock",
     "stockAlertsNone": "Aucune alerte",
-    "productsCount": "Produits"
+    "productsCount": "Produits",
+    "customersOwe": "Dettes clients",
+    "weOwe": "Dû aux fournisseurs",
+    "last7Days": "7 derniers jours",
+    "topToday": "Meilleures ventes du jour",
+    "noSalesToday": "Pas encore de vente aujourd'hui",
+    "backup": "Sauvegarde",
+    "noBackupYet": "Aucune sauvegarde pour l'instant",
+    "lastBackup": "Dernière sauvegarde : {{date}}"
   },
   "users": {
     "title": "Utilisateurs",
@@ -213,7 +221,9 @@
       "supplier.created": "Création fournisseur",
       "supplier.updated": "Modification fournisseur",
       "supplier.paid": "Paiement fournisseur",
-      "purchase.created": "Facture d'achat"
+      "purchase.created": "Facture d'achat",
+      "backup.restore_staged": "Restauration préparée",
+      "report.exported": "Export de rapport"
     }
   },
   "settings": {
@@ -921,6 +931,92 @@
       "supplier_required": "Choisissez un fournisseur pour enregistrer le reste en dette",
       "nothing_paid": "Saisissez le montant payé",
       "too_many_lines": "Trop de lignes"
+    }
+  },
+  "reports": {
+    "sales": "Ventes",
+    "products": "Produits",
+    "stock": "Valeur du stock",
+    "cash": "Caisse et services",
+    "debts": "Dettes",
+    "period": "Période",
+    "from": "Du",
+    "to": "Au",
+    "empty": "Aucune donnée sur cette période",
+    "saved": "Enregistré : {{name}}",
+    "total": "Total",
+    "preset": {
+      "today": "Aujourd'hui",
+      "yesterday": "Hier",
+      "week": "7 derniers jours",
+      "month": "Ce mois",
+      "year": "Cette année",
+      "custom": "Personnalisée"
+    },
+    "day": "Jour",
+    "invoices": "Factures",
+    "gross": "Ventes",
+    "returns": "Retours",
+    "net": "Net",
+    "tax": "Taxe",
+    "profit": "Bénéfice",
+    "byMethod": "Par mode de paiement",
+    "method": "Mode",
+    "amount": "Montant",
+    "methods": {
+      "cash": "Espèces",
+      "card": "Carte",
+      "credit": "Crédit",
+      "voucher": "Bon",
+      "other": "Autre"
+    },
+    "product": "Produit",
+    "qty": "Quantité",
+    "revenue": "Chiffre d’affaires",
+    "category": "Catégorie",
+    "uncategorised": "Sans catégorie",
+    "costValue": "Valeur au coût",
+    "retailValue": "Valeur de vente",
+    "cashier": "Caissier",
+    "opened": "Ouverture",
+    "closed": "Clôture",
+    "stillOpen": "Ouvert",
+    "opening": "Fond de caisse",
+    "expected": "Attendu",
+    "counted": "Compté",
+    "difference": "Écart",
+    "name": "Nom",
+    "phone": "Téléphone",
+    "customerDebts": "Dettes des clients",
+    "supplierDebts": "Nos dettes envers les fournisseurs",
+    "error": {
+      "bad_period": "Période invalide",
+      "no_pdf": "L'export PDF n'est pas disponible"
+    }
+  },
+  "backup": {
+    "title": "Sauvegarde",
+    "help": "Le logiciel crée une sauvegarde automatique chaque jour. Copiez régulièrement un fichier sur une clé USB gardée hors du magasin.",
+    "now": "Sauvegarder maintenant",
+    "created": "Sauvegarde effectuée",
+    "none": "Aucune sauvegarde — cliquez sur « Sauvegarder maintenant »",
+    "copyOut": "Copier sur une clé",
+    "copied": "Copié : {{name}}",
+    "restore": "Restaurer",
+    "restoreFromFile": "Restaurer depuis un fichier…",
+    "kind": {
+      "manual": "Manuelle",
+      "auto": "Automatique",
+      "before-restore": "Avant restauration"
+    },
+    "restoreWarning": "Cette restauration remplacera toutes les données actuelles du magasin par celles de la sauvegarde. Une copie des données actuelles est faite avant. Continuer ?",
+    "stagedTitle": "Restauration prête",
+    "stagedBody": "La sauvegarde ({{store}}) est valide. Cliquez sur « Redémarrer » pour terminer.",
+    "restartNow": "Redémarrer maintenant",
+    "error": {
+      "invalid": "Ce fichier n'est pas une sauvegarde valide",
+      "failed": "La sauvegarde a échoué",
+      "unknown": "Sauvegarde introuvable"
     }
   }
 }

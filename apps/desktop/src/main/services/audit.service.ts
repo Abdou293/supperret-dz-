@@ -57,6 +57,8 @@ export const AUDIT_ACTIONS = {
   supplierUpdated: 'supplier.updated',
   supplierPaid: 'supplier.paid',
   purchaseCreated: 'purchase.created',
+  backupRestoreStaged: 'backup.restore_staged',
+  reportExported: 'report.exported',
   creditLimitChanged: 'customer.credit_limit_changed',
   debtWrittenOff: 'customer.debt_written_off',
 

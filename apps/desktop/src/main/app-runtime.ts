@@ -6,6 +6,7 @@ import { createLogger, type Logger } from './runtime/logger.js';
 import { ensureDeviceId, getMeta, META_KEYS, setMeta } from './services/meta.service.js';
 import { readSettings } from './services/settings.service.js';
 import { readStore } from './services/store.service.js';
+import { applyPendingRestore } from './services/backup.service.js';
 import { currentLicense } from './services/license.service.js';
 import { outboxCounts } from './services/outbox.service.js';
 import { AUDIT_ACTIONS, writeAudit } from './services/audit.service.js';
@@ -33,6 +34,12 @@ export interface PlatformAdapter {
   printHtml: (job: { html: string; deviceName: string | null; widthMm: number; heightMm: number | null }) => Promise<void>;
   /** Names of the printers the OS knows about. */
   listPrinters: () => Promise<string[]>;
+  /** Renders an HTML page to a PDF (A4). Absent in headless runs. */
+  htmlToPdf?: (html: string) => Promise<Uint8Array>;
+  /** Lets the user choose a database file in a native dialog; returns its path or null. */
+  pickDatabaseFile?: () => Promise<string | null>;
+  /** Restarts the application (used to apply a staged restore). */
+  relaunch?: () => void;
   /** Pushes a one-way event to the renderer. */
   emit: <E extends EventName>(event: E, payload: EventPayloads[E]) => void;
 }
@@ -110,6 +117,7 @@ export class AppRuntime {
 
     log.info('starting', { version: options.appVersion, dataDir: paths.dataDir });
 
+    if (applyPendingRestore(paths)) log.info('staged restore applied');
     const { db, migration } = openDatabase({ file: paths.dbFile });
     if (migration.applied.length > 0) {
       log.info('migrations applied', { from: migration.from, to: migration.to, count: migration.applied.length });

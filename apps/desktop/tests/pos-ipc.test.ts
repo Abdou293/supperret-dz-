@@ -98,4 +98,29 @@ describe('till over IPC', () => {
     expect(await code(a, 'purchases:create', purchase as never)).toBe('READ_ONLY_MODE');
     expect(await code(a, 'purchases:list', {} as never)).toBe('OK');
   });
+
+  it('reports and backups: cashier denied, manager may back up but not restore, backups work in read-only mode', async () => {
+    const { app: a, ownerId, cashierId } = await setup();
+    const manager = await call(a, 'users:create', { name: 'مدير', role: 'manager', pin: '3579' });
+    const period = { from: '2026-01-01', to: '2026-12-31' };
+    await call(a, 'auth:logout');
+    await call(a, 'auth:login', { userId: cashierId, pin: '2468' });
+    expect(await code(a, 'reports:sales', period)).toBe('PERMISSION_DENIED');
+    expect(await code(a, 'dashboard:get')).toBe('PERMISSION_DENIED');
+    expect(await code(a, 'backup:create')).toBe('PERMISSION_DENIED');
+    expect(await code(a, 'backup:restore', { fileName: null })).toBe('PERMISSION_DENIED');
+    await call(a, 'auth:logout');
+    await call(a, 'auth:login', { userId: manager.id, pin: '3579' });
+    expect(await code(a, 'reports:sales', period)).toBe('OK');
+    expect(await code(a, 'dashboard:get')).toBe('OK');
+    expect(await code(a, 'backup:create')).toBe('OK');
+    expect(await code(a, 'backup:restore', { fileName: null })).toBe('PERMISSION_DENIED');
+    expect(await code(a, 'reports:export', { table: { title: 't', subtitle: '', columns: [{ label: 'a', numeric: false }], rows: [], footer: null, rtl: false }, format: 'pdf' })).toBe('VALIDATION');
+    setMeta(a.ctx.db, META_KEYS.trialStartedOn, '2020-01-01', new Date().toISOString());
+    expect(await code(a, 'backup:create')).toBe('OK');
+    expect(await code(a, 'reports:sales', period)).toBe('OK');
+    await call(a, 'auth:logout');
+    await call(a, 'auth:login', { userId: ownerId, pin: '1397' });
+    expect((await call(a, 'backup:list')).length).toBeGreaterThanOrEqual(2);
+  });
 });

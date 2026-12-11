@@ -177,6 +177,21 @@ effective unit cost. Supplier and customer balances are cached from their
 ledgers and checked by `checkIntegrity`. Collecting a customer debt in cash goes
 through the open shift; credit limits and write-offs need `customer.set_credit_limit`.
 
+### Reports and backups (P1-M6)
+
+Reports are read-only SQL over the ledgers (`reports.service.ts`). Because returns
+and voids are NEW documents with negative amounts, every net figure is a plain SUM.
+Users pick LOCAL calendar days; they are converted to UTC instants once. Cost and
+profit columns are `null` unless the user holds `report.profit`. Exports: the
+renderer sends the already-translated table (`ExportTable`); the main process
+validates its shape and lays it out as `.xlsx`, `.csv`, or an A4 PDF (HTML ->
+`printToPDF`, every string escaped). Backups use SQLite's online backup API, are
+opened and integrity-checked before being trusted, and are written under unique
+names. Restore never touches the live file: the chosen copy is validated, a
+`before-restore` backup is taken, the file is staged as `db/restore-pending.db`,
+and `applyPendingRestore` swaps it in at the next start before the database opens.
+Backups are never blocked by read-only (expired trial) mode.
+
 ### The sync outbox
 
 Every change to a synced table writes one `sync_outbox` row **inside the same
@@ -254,8 +269,8 @@ The full threat model is in [`threat-model.md`](./threat-model.md).
 | **P1-M3** | POS, barcode scanner, payments, shifts | ✅ done |
 | **P1-M4** | receipt + label printing, cash drawer | ✅ done |
 | **P1-M5** | purchases, suppliers, customer credit | ✅ done |
-| P1-M6 | reports, dashboard, backups | next |
-| P1-M7 | licensing, NSIS installer, USB_PACKAGE | |
+| **P1-M6** | reports, dashboard, backups | ✅ done |
+| P1-M7 | licensing, NSIS installer, USB_PACKAGE | next |
 | P1-M8 | hardening, performance, demo mode — **stop and test** | |
 | P2-M1…M6 | Supabase schema + RLS, sync, rollups, owner PWA, push, admin | |
 | P3-M1…M2 | multi-store transfers, offline updates, diagnostics | |

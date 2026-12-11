@@ -326,6 +326,25 @@ try {
   await win.waitForSelector('h1');
   await win.screenshot({ path: join(shots, '34-customers.png') });
 
+  // --- Dashboard, reports, backup (P1-M6) -------------------------------
+  await win.getByRole('button', { name: 'الرئيسية' }).first().click();
+  await win.waitForSelector('[data-testid=dash-sales]', { timeout: 10000 });
+  const dashSales = await win.locator('[data-testid=dash-sales]').innerText();
+  if (/^0[,.]00|^٠/.test(dashSales.trim())) fail(`dashboard shows no sales today: "${dashSales}"`);
+  await win.screenshot({ path: join(shots, '35-dashboard.png') });
+  await win.getByRole('button', { name: 'التقارير' }).first().click();
+  await win.waitForSelector('[data-testid=report-table]', { timeout: 10000 });
+  await win.screenshot({ path: join(shots, '36-report-sales.png') });
+  await win.getByRole('tab', { name: 'المنتجات' }).click();
+  await win.waitForSelector('[data-testid=report-table]');
+  await win.getByRole('tab', { name: 'قيمة المخزون' }).click();
+  await win.waitForSelector('[data-testid=report-table]');
+  await win.screenshot({ path: join(shots, '37-report-stock.png') });
+  await win.getByRole('button', { name: 'الإعدادات' }).first().click();
+  await win.getByRole('button', { name: 'إنشاء نسخة الآن' }).click();
+  await win.waitForSelector('[data-testid=backup-list] tr', { timeout: 20000 });
+  await win.screenshot({ path: join(shots, '38-backup.png') });
+
   // --- Settings + French -------------------------------------------------
   await win.getByRole('button', { name: 'الإعدادات' }).first().click();
   await win.waitForSelector('#lang');
