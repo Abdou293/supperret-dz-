@@ -53,6 +53,7 @@ interface AppState {
   store: StoreProfile | null;
   settings: AppSettings;
   license: LicenseStatus;
+  demo: boolean;
   sync: SyncStatus;
   session: AuthSession | null;
   userCount: number;
@@ -138,6 +139,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   store: null,
   settings: EMPTY_SETTINGS,
   license: EMPTY_LICENSE,
+  demo: false,
   sync: EMPTY_SYNC,
   session: null,
   userCount: 0,
@@ -168,6 +170,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       store: data.store,
       settings: data.settings,
       license: data.license,
+      demo: data.demo,
       userCount: data.userCount,
       session: session.ok ? session.data : null,
       sync: sync.ok ? sync.data : EMPTY_SYNC,

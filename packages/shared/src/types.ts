@@ -158,6 +158,8 @@ export interface AppBootstrap {
   store: StoreProfile | null;
   settings: AppSettings;
   license: LicenseStatus;
+  /** True when running on the isolated demo database. */
+  demo: boolean;
   userCount: number;
   dbPath: string;
   dataDir: string;

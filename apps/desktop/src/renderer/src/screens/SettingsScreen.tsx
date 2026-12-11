@@ -1,3 +1,4 @@
+import { DemoPanel } from './DemoParts.jsx';
 import { LicensePanel } from './LicensePanel.jsx';
 import { BackupPanel } from './BackupPanel.jsx';
 import type { ReactNode } from 'react';
@@ -256,6 +257,7 @@ export function SettingsScreen(): ReactNode {
         </div>
       </Card>
       <LicensePanel />
+      <DemoPanel />
       {canBackup && <BackupPanel />}
     </div>
   );

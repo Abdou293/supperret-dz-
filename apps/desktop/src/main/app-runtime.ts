@@ -7,6 +7,7 @@ import { ensureDeviceId, getMeta, META_KEYS, setMeta } from './services/meta.ser
 import { readSettings } from './services/settings.service.js';
 import { readStore } from './services/store.service.js';
 import { applyPendingRestore } from './services/backup.service.js';
+import { demoDataDir, isDemoDatabase, populateDemo } from './services/demo.service.js';
 import { currentLicense } from './services/license.service.js';
 import { outboxCounts } from './services/outbox.service.js';
 import { AUDIT_ACTIONS, writeAudit } from './services/audit.service.js';
@@ -67,6 +68,8 @@ export function nullPlatform(): PlatformAdapter {
  */
 export class AppRuntime {
   readonly paths: AppPaths;
+  /** The real shop's data root (the demo lives in a subfolder of it). */
+  readonly rootDataDir: string;
   readonly log: Logger;
   readonly db: SqliteDb;
   readonly machineId: string;
@@ -81,6 +84,7 @@ export class AppRuntime {
 
   private constructor(init: {
     paths: AppPaths;
+    rootDataDir: string;
     log: Logger;
     db: SqliteDb;
     machineId: string;
@@ -90,6 +94,7 @@ export class AppRuntime {
     startupIntegrityOk: boolean;
   }) {
     this.paths = init.paths;
+    this.rootDataDir = init.rootDataDir;
     this.log = init.log;
     this.db = init.db;
     this.machineId = init.machineId;
@@ -111,10 +116,13 @@ export class AppRuntime {
     appVersion: string;
     platform?: PlatformAdapter;
     dataDir?: string;
+    /** Open the isolated demo database (fills it on first use). */
+    demo?: boolean;
     /** Skip the full integrity check (dev loop). */
     quickStart?: boolean;
   }): AppRuntime {
-    const paths = ensureAppDirs(appPaths(options.dataDir ?? resolveDataDir()));
+    const rootDataDir = options.dataDir ?? resolveDataDir();
+    const paths = ensureAppDirs(appPaths(options.demo === true ? demoDataDir(rootDataDir) : rootDataDir));
     const log = createLogger({ dir: paths.logsDir, name: 'app' }).child('runtime');
 
     log.info('starting', { version: options.appVersion, dataDir: paths.dataDir });
@@ -145,6 +153,8 @@ export class AppRuntime {
       now: () => new Date().toISOString(),
       appVersion: options.appVersion,
     };
+
+    if (options.demo === true && store === null) populateDemo(ctx);
 
     // Integrity: quick on every launch, full when the last shutdown was dirty.
     const lastClean = getMeta(db, META_KEYS.lastCleanShutdownAt);
@@ -181,6 +191,7 @@ export class AppRuntime {
 
     return new AppRuntime({
       paths,
+      rootDataDir,
       log,
       db,
       machineId,
@@ -211,7 +222,10 @@ export class AppRuntime {
   }
 
   licenseStatus(): LicenseStatus {
-    return currentLicense(this.db, this.machineId);
+    const real = currentLicense(this.db, this.machineId);
+    // The demo shop is never read-only and never claims to be licensed.
+    if (isDemoDatabase(this.ctx)) return { ...real, state: 'trial', readOnly: false, trialDaysLeft: null, syncActive: false, features: ['core'] };
+    return real;
   }
 
   syncStatus(): SyncStatus {
@@ -252,6 +266,7 @@ export class AppRuntime {
     store: ReturnType<typeof readStore>;
     settings: ReturnType<typeof readSettings>;
     license: LicenseStatus;
+    demo: boolean;
     userCount: number;
     dbPath: string;
     dataDir: string;
@@ -273,6 +288,7 @@ export class AppRuntime {
       store,
       settings: readSettings(this.db),
       license: this.licenseStatus(),
+      demo: isDemoDatabase(this.ctx),
       userCount,
       dbPath: this.paths.dbFile,
       dataDir: this.paths.dataDir,

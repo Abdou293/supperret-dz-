@@ -74,9 +74,13 @@ by `apps/desktop/scripts/run-vitest.mjs`.
   trial then read-only), a vendor-only licence generator, a Windows NSIS installer
   config, `npm run usb` to produce `USB_PACKAGE/Setup.exe`, and an Arabic owner guide
   (`docs/USER_GUIDE_AR.md`).
+- **M8:** demo mode (an isolated fake shop with ~500 products and 10 days of sales, a
+  permanent DEMO bar, never read-only, never touches the real database), window
+  hardening (every permission request refused), and measured performance and
+  power-cut tests.
 
-Verified by: `npm run lint` clean, `npm run typecheck` clean, **459 tests
-passing** (157 shared + 302 desktop), `npm run build` succeeding, and a
+Verified by: `npm run lint` clean, `npm run typecheck` clean, **464 tests
+passing** (157 shared + 307 desktop), `npm run build` succeeding, and a
 Playwright smoke test that drives the real built application end to end.
 
 See `docs/architecture.md` for the milestone table.

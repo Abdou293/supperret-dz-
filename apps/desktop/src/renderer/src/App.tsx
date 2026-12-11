@@ -11,6 +11,7 @@ import { AuditScreen } from './screens/AuditScreen.jsx';
 import { SettingsScreen } from './screens/SettingsScreen.jsx';
 import { ProductsScreen } from './screens/ProductsScreen.jsx';
 import { PosScreen } from './screens/PosScreen.jsx';
+import { DemoBar } from './screens/DemoParts.jsx';
 import { ReportsScreen } from './screens/ReportsScreen.jsx';
 import { PurchasesScreen } from './screens/PurchasesScreen.jsx';
 import { CustomersScreen } from './screens/CustomersScreen.jsx';
@@ -121,11 +122,14 @@ function Shell(): ReactNode {
   const license = useAppStore((s) => s.license);
   const sync = useAppStore((s) => s.sync);
   const logout = useAppStore((s) => s.logout);
+  const demo = useAppStore((s) => s.demo);
 
   const allowed = (permission: string | null): boolean =>
     permission === null || session?.permissions.includes(permission as never) === true;
 
   return (
+    <>
+    {demo && <DemoBar />}
     <div className="shell">
       <nav className="shell-sidebar" aria-label={t('app.name')}>
         <div className="brand">
@@ -186,6 +190,7 @@ function Shell(): ReactNode {
         <ScreenFor route={route} />
       </main>
     </div>
+    </>
   );
 }
 

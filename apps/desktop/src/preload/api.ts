@@ -365,6 +365,7 @@ export interface ApiMap {
   'customers:create': { req: CustomerInput; res: CustomerSummary };
 
   'license:status': { req: void; res: LicenseStatus };
+  'demo:set': { req: { on: boolean }; res: void };
   'license:apply': { req: { text: string | null }; res: { applied: boolean; status: LicenseStatus } };
   'sync:status': { req: void; res: SyncStatus };
 }
@@ -476,6 +477,7 @@ export const CHANNELS = [
   'customers:create',
   'license:status',
   'license:apply',
+  'demo:set',
   'sync:status',
 ] as const satisfies readonly Channel[];
 

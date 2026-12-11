@@ -192,6 +192,20 @@ names. Restore never touches the live file: the chosen copy is validated, a
 and `applyPendingRestore` swaps it in at the next start before the database opens.
 Backups are never blocked by read-only (expired trial) mode.
 
+### Demo mode and measured performance (P1-M8)
+
+Demo is a SECOND data folder (`<data>/demo/`, its own database, backups and logs),
+chosen at start by a flag file in the real data root (`demo:set` writes it and
+restarts). The real database is not opened while demo runs, so nothing the demo does
+can reach real data or, later, the sync queue. It is filled once with the generated
+catalogue and 10 days of sales made through the real sale path; the owner PIN is
+shown on the login screen. Licence status in demo is never read-only.
+Measured in `tests/perf.test.ts` (this container): a 3-line sale ~1.3 ms, a 25-line
+sale ~4 ms, sales/products/stock reports and the dashboard under 10 ms with ~700
+sales, backup of a 17 MB database ~90 ms; product search p95 < 100 ms at 20 000
+products (`catalog-scale.test.ts`). A process killed mid-transaction leaves the
+database consistent with no half-written rows (power-cut test).
+
 ### The sync outbox
 
 Every change to a synced table writes one `sync_outbox` row **inside the same
@@ -271,6 +285,6 @@ The full threat model is in [`threat-model.md`](./threat-model.md).
 | **P1-M5** | purchases, suppliers, customer credit | ✅ done |
 | **P1-M6** | reports, dashboard, backups | ✅ done |
 | **P1-M7** | licensing, NSIS installer, USB_PACKAGE | ✅ done |
-| P1-M8 | hardening, performance, demo mode — **stop and test** | next |
+| **P1-M8** | hardening, performance, demo mode — **stop and test** | ✅ done — Phase 1 complete |
 | P2-M1…M6 | Supabase schema + RLS, sync, rollups, owner PWA, push, admin | |
 | P3-M1…M2 | multi-store transfers, offline updates, diagnostics | |

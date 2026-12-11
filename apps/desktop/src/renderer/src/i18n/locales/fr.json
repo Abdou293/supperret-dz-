@@ -1032,5 +1032,15 @@
       "failed": "La sauvegarde a échoué",
       "unknown": "Sauvegarde introuvable"
     }
+  },
+  "demo": {
+    "bar": "Vous êtes dans le magasin de démonstration — données fictives, sans lien avec votre vrai magasin",
+    "leave": "Revenir à mon vrai magasin",
+    "leaveWarning": "Le logiciel redémarre et ouvre votre vrai magasin. Les données de démonstration restent séparées.",
+    "title": "Démonstration",
+    "help": "Un faux magasin avec des données prêtes (produits et ventes) pour essayer ou présenter le logiciel, sans toucher à vos vraies données.",
+    "enter": "Ouvrir le magasin de démonstration",
+    "enterWarning": "Le logiciel redémarre sur un faux magasin séparé. Vos vraies données ne sont pas touchées et vous pouvez y revenir à tout moment.",
+    "loginHint": "Magasin de démonstration — propriétaire : code 4729, caissier : code 3816"
   }
 }

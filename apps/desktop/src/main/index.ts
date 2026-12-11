@@ -1,8 +1,10 @@
 import { writeFile } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
-import { app, BrowserWindow, dialog, ipcMain, shell, type BrowserWindowConstructorOptions } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, session, shell, type BrowserWindowConstructorOptions } from 'electron';
 import { AppRuntime, type PlatformAdapter } from './app-runtime.js';
 import { maybeAutoBackup } from './services/backup.service.js';
+import { isDemoRequested } from './services/demo.service.js';
+import { resolveDataDir } from './runtime/paths.js';
 import { registerIpc } from './ipc/register.js';
 import type { EventName, EventPayloads } from '../preload/api.js';
 
@@ -156,9 +158,13 @@ function createWindow(): BrowserWindow {
 
 app.whenReady().then(
   () => {
+    // The till needs no camera, microphone, geolocation or notifications: refuse every permission request.
+    session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
+
     runtime = AppRuntime.start({
       appVersion: app.getVersion(),
       platform: platformAdapter(),
+      demo: isDemoRequested(resolveDataDir()),
       quickStart: isDev,
     });
 

@@ -34,6 +34,7 @@ import { createBackup, listBackups, readBackup, stageRestore } from '../services
 import { exportFileName, tableToCsvBytes, tableToHtml, tableToXlsx, validateTable } from '../services/export.service.js';
 import { statSync, readFileSync } from 'node:fs';
 import { activateLicense } from '../services/license.service.js';
+import { setDemoRequested } from '../services/demo.service.js';
 import type { AppRuntime } from '../app-runtime.js';
 import type { Channel, RequestOf, ResponseOf } from '../../preload/api.js';
 
@@ -566,6 +567,12 @@ export const handlers: HandlerMap = {
   'customers:create': (app, input) => createCustomer(app.ctx, input, requirePermission(app.currentSession(), 'customer.manage')),
 
   'license:status': (app) => app.licenseStatus(),
+  // Enter / leave the isolated demo shop. Only the real owner decides; the app restarts into the other database.
+  'demo:set': (app, input) => {
+    requirePermission(app.currentSession(), 'settings.edit');
+    setDemoRequested(app.rootDataDir, input.on === true);
+    app.platform.relaunch?.();
+  },
   // Allowed in read-only mode on purpose: an expired shop must be able to activate its licence.
   'license:apply': async (app, input) => {
     const session = requirePermission(app.currentSession(), 'settings.edit');

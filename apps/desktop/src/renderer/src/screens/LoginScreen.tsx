@@ -18,6 +18,7 @@ export function LoginScreen(): ReactNode {
   const { t } = useTranslation();
   const store = useAppStore((s) => s.store);
   const license = useAppStore((s) => s.license);
+  const demo = useAppStore((s) => s.demo);
   const setSession = useAppStore((s) => s.setSession);
 
   const [candidates, setCandidates] = useState<LoginCandidate[] | null>(null);
@@ -92,6 +93,7 @@ export function LoginScreen(): ReactNode {
           <LanguageSwitch />
         </div>
 
+        {demo && <Banner tone="warn">{t('demo.loginHint')}</Banner>}
         {license.readOnly && (
           <div style={{ marginBlockEnd: 'var(--s-5)' }}>
             <Banner tone="danger">{t('license.readOnlyBanner')}</Banner>
