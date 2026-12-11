@@ -1,0 +1,20 @@
+:root { --g: #15803d; --bd: #d9dde3; --bg: #f6f7f9; --tx: #111827; --mu: #6b7280; --dn: #b91c1c; font-family: "Segoe UI", Tahoma, Arial, sans-serif; color: var(--tx); }
+* { box-sizing: border-box; } body { margin: 0; background: var(--bg); }
+.center { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
+.card { background: #fff; border: 1px solid var(--bd); border-radius: 12px; padding: 20px; }
+.panel { width: min(420px, 100%); display: grid; gap: 14px; }
+h1 { margin: 0; font-size: 1.4rem; } h2 { margin: 0 0 10px; font-size: 1.1rem; } .muted { color: var(--mu); font-size: .9rem; }
+label { display: grid; gap: 4px; font-weight: 600; font-size: .9rem; }
+input, select, textarea { padding: 10px 12px; border: 1px solid var(--bd); border-radius: 8px; font: inherit; }
+button { padding: 10px 16px; border-radius: 8px; border: 1px solid var(--bd); background: #fff; font: inherit; cursor: pointer; }
+button.primary { background: var(--g); color: #fff; border-color: var(--g); } button.danger { color: var(--dn); }
+button:disabled { opacity: .5; cursor: default; }
+.err { background: #fee2e2; color: var(--dn); padding: 10px; border-radius: 8px; } .ok { background: #dcfce7; padding: 10px; border-radius: 8px; }
+.shell { max-width: 1100px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
+.top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; } .tabs button[aria-selected=true] { background: var(--g); color: #fff; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.stat b { display: block; font-size: 1.8rem; } table { width: 100%; border-collapse: collapse; }
+th, td { text-align: start; padding: 8px; border-bottom: 1px solid var(--bd); font-size: .92rem; } .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; }
+.badge { padding: 2px 8px; border-radius: 99px; background: #e5e7eb; font-size: .8rem; } .badge.warn { background: #fef3c7; } .badge.bad { background: #fee2e2; }
+.qr { width: 200px; height: 200px; justify-self: center; } code { direction: ltr; unicode-bidi: embed; word-break: break-all; }

@@ -1,0 +1,27 @@
+{
+  "name": "@grocerypos/admin",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Vendor admin dashboard (your eyes only): owners, stores, licences. Password + authenticator-app code required.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@types/qrcode": "^1.5.5",
+    "@types/react": "^19.2.9",
+    "@types/react-dom": "^19.2.6",
+    "@vitejs/plugin-react": "^5.1.1",
+    "vite": "^7.3.8",
+    "vitest": "^3.2.7"
+  }
+}
