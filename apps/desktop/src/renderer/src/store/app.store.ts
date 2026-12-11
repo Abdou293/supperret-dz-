@@ -101,6 +101,8 @@ const EMPTY_LICENSE: LicenseStatus = {
   trialDaysLeft: null,
   syncExpiresOn: null,
   syncActive: false,
+  invalidReason: null,
+  licenseId: null,
   readOnly: false,
 };
 

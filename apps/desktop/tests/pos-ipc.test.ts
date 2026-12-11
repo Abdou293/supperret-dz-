@@ -123,4 +123,16 @@ describe('till over IPC', () => {
     await call(a, 'auth:login', { userId: ownerId, pin: '1397' });
     expect((await call(a, 'backup:list')).length).toBeGreaterThanOrEqual(2);
   });
+
+  it('licence activation: owner only, refuses junk, and still works after the trial ended', async () => {
+    const { app: a, ownerId, cashierId } = await setup();
+    await call(a, 'auth:logout');
+    await call(a, 'auth:login', { userId: cashierId, pin: '2468' });
+    expect(await code(a, 'license:apply', { text: 'GPOS1.x.y' })).toBe('PERMISSION_DENIED');
+    await call(a, 'auth:logout');
+    await call(a, 'auth:login', { userId: ownerId, pin: '1397' });
+    setMeta(a.ctx.db, META_KEYS.trialStartedOn, '2020-01-01', new Date().toISOString());
+    expect(await code(a, 'license:apply', { text: 'garbage' })).toBe('LICENSE_INVALID');
+    expect((await call(a, 'license:status')).readOnly).toBe(true);
+  });
 });

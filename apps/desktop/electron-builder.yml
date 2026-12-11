@@ -1,0 +1,31 @@
+# Windows installer (NSIS, x64). Build with:  npm run build:win   (from the repo root)
+appId: dz.grocerypos.desktop
+productName: GroceryPOS DZ
+copyright: GroceryPOS DZ
+directories:
+  output: release
+  buildResources: build
+files:
+  - out/**
+  - package.json
+  - "!**/*.map"
+# Native module: must live outside the asar archive to be loadable.
+asarUnpack:
+  - "**/node_modules/better-sqlite3/**"
+npmRebuild: true
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  artifactName: GroceryPOS-DZ-Setup-${version}.${ext}
+nsis:
+  oneClick: false
+  perMachine: true                  # one install for every Windows user of the shop PC
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: GroceryPOS DZ
+  # HARD REQUIREMENT: uninstalling or updating must never delete the shop's data.
+  # Data lives in %ProgramData%\GroceryPOS, outside the install folder.
+  deleteAppDataOnUninstall: false
+  runAfterFinish: true

@@ -26,7 +26,8 @@
     "test": "npm run test --workspaces --if-present",
     "test:watch": "npm run test:watch -w @grocerypos/desktop",
     "seed": "npm run seed -w @grocerypos/desktop",
-    "license:gen": "npm run start -w @grocerypos/license-generator"
+    "usb": "npm run build:win && node scripts/make-usb.mjs",
+    "license:gen": "node tools/license-generator/scripts/run.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",

@@ -1,0 +1,17 @@
+{
+  "name": "@grocerypos/license-generator",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Vendor-only tool: creates the signing key pair and issues licences. NEVER ship this folder or its keys.",
+  "scripts": {
+    "start": "node scripts/run.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@grocerypos/shared": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.1"
+  }
+}

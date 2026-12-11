@@ -24,3 +24,4 @@ export * from './barcode-svg.js';
 export * from './receipt.js';
 export * from './partners.js';
 export * from './reports.js';
+export * from './license-format.js';

@@ -1,9 +1,14 @@
 # Licensing
 
-Status: the trial clock and the licence *status* plumbing exist in P1-M1
-(`license.service.ts`, `license:status` over IPC, banners in the UI).
-The Ed25519 verification and the generator CLI land in **P1-M7**.
-This document is the contract both sides are built against.
+Status: **implemented in P1-M7** — `security/license-verify.ts` (app, offline),
+`tools/license-generator/` (vendor CLI), shared format in `license-format.ts`,
+activation over IPC (`license:apply`) and the Settings -> Licence card.
+Differences from the first design, all deliberate: the machine ID has no checksum
+(the generator checks its shape: 25 characters from the app's alphabet), and
+`init` writes the public key into `security/license-key.ts` for you. The build
+embeds whatever key is in that file, so run `init` BEFORE `npm run usb`.
+The app also remembers the latest date it has ever seen, so setting the PC clock
+back extends neither the trial nor a sync year.
 
 ## Goals
 

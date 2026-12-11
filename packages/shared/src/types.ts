@@ -136,6 +136,9 @@ export interface LicenseStatus {
   syncActive: boolean;
   /** True when selling is blocked (trial over, no licence). */
   readOnly: boolean;
+  /** Why a stored licence was refused (`state === 'invalid'`): signature, machine, format, no_public_key. */
+  invalidReason: string | null;
+  licenseId: string | null;
 }
 
 /** Status line shown in the desktop header. */

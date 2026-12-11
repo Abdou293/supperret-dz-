@@ -70,9 +70,13 @@ by `apps/desktop/scripts/run-vitest.mjs`.
   reports (sales, products, stock value, cash/shifts, debts) with Excel and PDF
   export, and backups: daily automatic copy, manual copy, copy to USB, and a
   safe restore that is checked first and applied at the next start.
+- **M7:** offline licensing (Ed25519-signed, tied to the PC's Machine ID; 14-day
+  trial then read-only), a vendor-only licence generator, a Windows NSIS installer
+  config, `npm run usb` to produce `USB_PACKAGE/Setup.exe`, and an Arabic owner guide
+  (`docs/USER_GUIDE_AR.md`).
 
-Verified by: `npm run lint` clean, `npm run typecheck` clean, **434 tests
-passing** (157 shared + 277 desktop), `npm run build` succeeding, and a
+Verified by: `npm run lint` clean, `npm run typecheck` clean, **459 tests
+passing** (157 shared + 302 desktop), `npm run build` succeeding, and a
 Playwright smoke test that drives the real built application end to end.
 
 See `docs/architecture.md` for the milestone table.

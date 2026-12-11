@@ -258,10 +258,24 @@
     "readOnlyBanner": "La période d'essai est terminée. Vous pouvez consulter et exporter vos données, mais la vente est bloquée jusqu'à l'enregistrement de la licence.",
     "licensed": "Version sous licence",
     "invalid": "Licence invalide",
-    "machineIdHint": "Envoyez-nous cet identifiant pour obtenir votre clé de licence",
+    "machineIdHint": "Envoyez cet identifiant pour recevoir votre fichier de licence",
     "syncActive": "Synchronisation cloud activée",
     "syncExpires": "La synchronisation expire le {{date}}",
-    "syncOff": "Synchronisation désactivée"
+    "syncOff": "Synchronisation désactivée",
+    "title": "Licence",
+    "machineId": "Identifiant de l'appareil",
+    "copy": "Copier",
+    "copied": "Identifiant copié",
+    "activate": "Activer la licence",
+    "activateButton": "Activer",
+    "chooseFile": "Choisir le fichier de licence…",
+    "activated": "Licence activée. Merci !",
+    "error": {
+      "no_public_key": "Cette version du logiciel n'est pas configurée pour accepter des licences",
+      "format": "Texte de licence invalide ou incomplet — copiez-le en entier",
+      "signature": "Licence non authentique ou modifiée",
+      "machine": "Cette licence est destinée à un autre appareil"
+    }
   },
   "sync": {
     "status": "État de la synchronisation",

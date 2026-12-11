@@ -13,6 +13,7 @@ export const META_KEYS = {
   lastVersion: 'last.version',
   machineId: 'machine.id',
   licenseKey: 'license.key',
+  maxSeenDate: 'license.max_seen_date',
   trialStartedOn: 'trial.started_on',
   lastIntegrityCheckAt: 'integrity.last_check_at',
   lastBackupAt: 'backup.last_at',

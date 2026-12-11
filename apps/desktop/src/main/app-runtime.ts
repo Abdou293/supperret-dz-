@@ -38,6 +38,8 @@ export interface PlatformAdapter {
   htmlToPdf?: (html: string) => Promise<Uint8Array>;
   /** Lets the user choose a database file in a native dialog; returns its path or null. */
   pickDatabaseFile?: () => Promise<string | null>;
+  /** Lets the user choose a licence file (.lic / .txt); returns its path or null. */
+  pickLicenseFile?: () => Promise<string | null>;
   /** Restarts the application (used to apply a staged restore). */
   relaunch?: () => void;
   /** Pushes a one-way event to the renderer. */

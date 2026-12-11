@@ -270,7 +270,7 @@ The full threat model is in [`threat-model.md`](./threat-model.md).
 | **P1-M4** | receipt + label printing, cash drawer | ✅ done |
 | **P1-M5** | purchases, suppliers, customer credit | ✅ done |
 | **P1-M6** | reports, dashboard, backups | ✅ done |
-| P1-M7 | licensing, NSIS installer, USB_PACKAGE | next |
-| P1-M8 | hardening, performance, demo mode — **stop and test** | |
+| **P1-M7** | licensing, NSIS installer, USB_PACKAGE | ✅ done |
+| P1-M8 | hardening, performance, demo mode — **stop and test** | next |
 | P2-M1…M6 | Supabase schema + RLS, sync, rollups, owner PWA, push, admin | |
 | P3-M1…M2 | multi-store transfers, offline updates, diagnostics | |

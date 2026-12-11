@@ -1,3 +1,4 @@
+import { LicensePanel } from './LicensePanel.jsx';
 import { BackupPanel } from './BackupPanel.jsx';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
@@ -254,6 +255,7 @@ export function SettingsScreen(): ReactNode {
           {integrity !== null && <Badge tone={integrity === t('settings.integrityOk') ? 'ok' : 'danger'}>{integrity}</Badge>}
         </div>
       </Card>
+      <LicensePanel />
       {canBackup && <BackupPanel />}
     </div>
   );

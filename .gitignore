@@ -57,3 +57,8 @@ local-data/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# licence generator output (customer licences) and build
+tools/license-generator/out/
+tools/license-generator/dist/
+*.lic

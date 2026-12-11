@@ -32,6 +32,8 @@ import { createPurchase, getPurchase, listPurchases } from '../services/purchase
 import { cashReport, dashboard, debtsReport, productsReport, salesReport, stockReport, type ReportViewer } from '../services/reports.service.js';
 import { createBackup, listBackups, readBackup, stageRestore } from '../services/backup.service.js';
 import { exportFileName, tableToCsvBytes, tableToHtml, tableToXlsx, validateTable } from '../services/export.service.js';
+import { statSync, readFileSync } from 'node:fs';
+import { activateLicense } from '../services/license.service.js';
 import type { AppRuntime } from '../app-runtime.js';
 import type { Channel, RequestOf, ResponseOf } from '../../preload/api.js';
 
@@ -564,6 +566,22 @@ export const handlers: HandlerMap = {
   'customers:create': (app, input) => createCustomer(app.ctx, input, requirePermission(app.currentSession(), 'customer.manage')),
 
   'license:status': (app) => app.licenseStatus(),
+  // Allowed in read-only mode on purpose: an expired shop must be able to activate its licence.
+  'license:apply': async (app, input) => {
+    const session = requirePermission(app.currentSession(), 'settings.edit');
+    let text = input.text;
+    if (text === null) {
+      const path = app.platform.pickLicenseFile === undefined ? null : await app.platform.pickLicenseFile();
+      if (path === null) return { applied: false, status: app.licenseStatus() };
+      if (statSync(path).size > 20_000) throw new AppError('LICENSE_INVALID', 'licence file too large', { messageKey: 'license.error.format' });
+      text = readFileSync(path, 'utf8');
+    }
+    const payload = activateLicense(app.db, app.machineId, text, app.ctx.now());
+    writeAudit(app.ctx, { action: AUDIT_ACTIONS.licenseApplied, userId: session.userId, userName: session.userName, metadata: { licenseId: payload.license_id, ownerRef: payload.owner_ref } });
+    const status = app.licenseStatus();
+    app.platform.emit('license:changed', status);
+    return { applied: true, status };
+  },
 
   'sync:status': (app) => app.syncStatus(),
 };
