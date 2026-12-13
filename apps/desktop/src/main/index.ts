@@ -6,6 +6,8 @@ import { maybeAutoBackup } from './services/backup.service.js';
 import { isDemoRequested } from './services/demo.service.js';
 import { resolveDataDir } from './runtime/paths.js';
 import { registerIpc } from './ipc/register.js';
+import { CLOUD_FUNCTIONS_URL } from './security/sync-config.js';
+import { httpTransport } from './services/sync-http.js';
 import type { EventName, EventPayloads } from '../preload/api.js';
 
 /**
@@ -25,6 +27,7 @@ let mainWindow: BrowserWindow | null = null;
 let runtime: AppRuntime | null = null;
 let unregisterIpc: (() => void) | null = null;
 let backupTimer: NodeJS.Timeout | null = null;
+let syncTimer: NodeJS.Timeout | null = null;
 
 function platformAdapter(): PlatformAdapter {
   return {
@@ -169,6 +172,9 @@ app.whenReady().then(
     });
 
     process.env.GROCERYPOS_VERSION = app.getVersion();
+    // Cloud sync is optional: without a cloud address in this build the shop simply runs offline.
+    const cloudUrl = process.env.GPOS_CLOUD_URL ?? CLOUD_FUNCTIONS_URL;
+    if (cloudUrl !== '' && !isDemoRequested(resolveDataDir())) runtime.cloud = httpTransport(cloudUrl);
     unregisterIpc = registerIpc(ipcMain, runtime);
 
     mainWindow = createWindow();
@@ -179,6 +185,9 @@ app.whenReady().then(
       if (rt === null) return;
       maybeAutoBackup(rt.ctx).catch((error: unknown) => rt.ctx.log.error('auto backup failed', { error: String(error) }));
     };
+    const syncTick = (): void => { void runtime?.syncNow().catch(() => undefined); };
+    setTimeout(syncTick, 20_000);
+    syncTimer = setInterval(syncTick, 60_000);
     setTimeout(autoBackup, 15_000);
     backupTimer = setInterval(autoBackup, 3_600_000);
 
@@ -210,6 +219,7 @@ app.on('window-all-closed', () => {
  */
 app.on('before-quit', () => {
   if (backupTimer !== null) clearInterval(backupTimer);
+  if (syncTimer !== null) clearInterval(syncTimer);
   unregisterIpc?.();
   unregisterIpc = null;
   runtime?.shutdown();

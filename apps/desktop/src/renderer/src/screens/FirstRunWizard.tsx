@@ -5,6 +5,7 @@ import type { PaperWidth } from '@grocerypos/shared';
 import { validatePinClientSide } from '../lib/pin-policy.js';
 import { tryCall } from '../lib/api.js';
 import { useAppStore } from '../store/app.store.js';
+import { JoinStore } from './SyncParts.jsx';
 import { Banner, Button, Field, LanguageSwitch, Select, TextInput } from '../components/ui.jsx';
 
 /**
@@ -27,6 +28,7 @@ export function FirstRunWizard(): ReactNode {
   const toast = useAppStore((s) => s.toast);
   const language = useAppStore((s) => s.settings.language);
 
+  const [joining, setJoining] = useState(false);
   const [step, setStep] = useState<StepIndex>(0);
   const [busy, setBusy] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -80,6 +82,8 @@ export function FirstRunWizard(): ReactNode {
     toast('ok', t('app.saved'));
   };
 
+  if (joining) return <JoinStore onBack={() => setJoining(false)} />;
+
   return (
     <div className="screen-center">
       <div className="panel panel-wide">
@@ -90,6 +94,7 @@ export function FirstRunWizard(): ReactNode {
           </div>
           <LanguageSwitch />
         </div>
+        <p><Button variant="ghost" size="sm" onClick={() => setJoining(true)}>{t('sync.join.title')}</Button></p>
 
         <div className="stepper" aria-hidden="true">
           {[0, 1, 2].map((i) => (

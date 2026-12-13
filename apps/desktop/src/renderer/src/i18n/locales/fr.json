@@ -278,9 +278,37 @@
     }
   },
   "sync": {
+    "title": "Synchronisation cloud",
+    "intro": "Optionnelle, payante à l'année. La boutique fonctionne toujours sans internet ; la synchronisation envoie une copie au cloud pour le téléphone du propriétaire et relie plusieurs caisses d'un même magasin.",
+    "on": "Synchronisation active",
+    "pending": "En attente d'envoi : {{count}}",
+    "parked": "Envoi impossible : {{count}}",
+    "lastOk": "Dernière synchro réussie : {{at}}",
+    "now": "Synchroniser maintenant",
+    "disconnect": "Déconnecter ce poste",
+    "confirmDisconnect": "Ce poste cessera d'envoyer ses données. La boutique continue de fonctionner. Continuer ?",
+    "codeLabel": "Code de liaison",
+    "codeHint": "Le code remis par le vendeur (usage unique).",
+    "link": "Lier ce poste",
+    "linked": "Poste lié",
+    "done": "Synchronisation terminée",
+    "error": {
+      "bad_code": "Code incorrect",
+      "code_refused": "Code refusé, expiré ou déjà utilisé",
+      "offline": "Cloud injoignable. Nouvel essai automatique.",
+      "not_configured": "Cette version n'est pas configurée pour la synchronisation cloud",
+      "pin_exists": "Cet utilisateur a déjà un code PIN"
+    },
+    "join": {
+      "title": "Lier un poste supplémentaire à un magasin existant",
+      "intro": "À utiliser si le magasin est déjà enregistré sur un autre poste. Saisissez le code : les données du magasin seront téléchargées ici.",
+      "go": "Lier et télécharger",
+      "back": "Retour",
+      "pins": "Choisissez un code PIN pour chaque utilisateur sur ce poste. Les PIN ne quittent jamais le poste.",
+      "setPin": "Enregistrer"
+    },
     "status": "État de la synchronisation",
     "disabled": "Désactivée",
-    "pending": "{{count}} en attente",
     "lastSync": "Dernière synchro : {{time}}",
     "never": "Jamais",
     "syncNow": "Synchroniser"

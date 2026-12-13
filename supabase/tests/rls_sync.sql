@@ -52,6 +52,12 @@ select public.sync_apply_batch(:sc::uuid, :oc::uuid, 'till-1', $j$[
   {"id":"o1","table_name":"sales","row_id":"s1","op":"insert","payload":{"doc_type":"sale","total_centimes":1000,"cost_centimes":600,"credit_centimes":0,"occurred_at":"2026-03-10T10:00:00.000Z"}}]$j$::jsonb);
 select pg_temp.expect('replay adds no duplicate', (select count(*) from public.sync_rows where store_id = :sc::uuid), 5);
 
+-- 2b. A partial update MERGES into the stored row (it must not erase the other columns).
+select public.sync_apply_batch(:sc::uuid, :oc::uuid, 'till-1', $j$[
+  {"id":"u9","table_name":"products","row_id":"p1","op":"update","payload":{"price_centimes":1500}}]$j$::jsonb);
+select pg_temp.expect('partial update keeps old columns', (select count(*) from public.sync_rows where row_id = 'p1' and payload ? 'name_ar' and payload ->> 'price_centimes' = '1500'), 1);
+select pg_temp.expect('still 5 rows', (select count(*) from public.sync_rows where store_id = :sc::uuid), 5);
+
 -- 3. Bad rows are rejected one by one; the good ones in the same batch still apply.
 select pg_temp.expect('unknown table rejected, good row kept',
   jsonb_array_length(r -> 'rejected') * 10 + jsonb_array_length(r -> 'accepted'), 11)

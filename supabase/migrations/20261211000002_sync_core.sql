@@ -136,7 +136,7 @@ begin
     insert into public.sync_rows (owner_id, store_id, table_name, row_id, device_id, op, payload, outbox_id)
     values (v_owner, p_store_id, r ->> 'table_name', r ->> 'row_id', p_device_id, r ->> 'op', r -> 'payload', v_oid)
     on conflict (store_id, table_name, row_id) do update
-      set op = excluded.op, payload = excluded.payload, device_id = excluded.device_id, outbox_id = excluded.outbox_id,
+      set op = excluded.op, payload = public.sync_rows.payload || excluded.payload, device_id = excluded.device_id, outbox_id = excluded.outbox_id,
           server_seq = nextval('public.sync_seq'), received_at = now();
     insert into public.sync_applied (outbox_id, store_id) values (v_oid, p_store_id);
     v_accepted := v_accepted || to_jsonb(v_oid);

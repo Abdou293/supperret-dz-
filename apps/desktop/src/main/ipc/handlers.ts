@@ -34,6 +34,7 @@ import { createBackup, listBackups, readBackup, stageRestore } from '../services
 import { exportFileName, tableToCsvBytes, tableToHtml, tableToXlsx, validateTable } from '../services/export.service.js';
 import { statSync, readFileSync } from 'node:fs';
 import { activateLicense } from '../services/license.service.js';
+import { disconnectSync, enrollDevice, setLocalPinOnce, usersWithoutPin } from '../services/sync.service.js';
 import { demoSaleAllowed, setDemoRequested } from '../services/demo.service.js';
 import type { AppRuntime } from '../app-runtime.js';
 import type { Channel, RequestOf, ResponseOf } from '../../preload/api.js';
@@ -595,6 +596,34 @@ export const handlers: HandlerMap = {
   },
 
   'sync:status': (app) => app.syncStatus(),
+  // A PC that has no shop yet (joining an existing store) may enrol without logging in; a configured shop needs its owner.
+  'sync:enroll': async (app, input) => {
+    if (readStore(app.db) !== null) requirePermission(app.currentSession(), 'settings.edit');
+    if (app.cloud === null) throw new AppError('SYNC_DISABLED', 'this build has no cloud address', { messageKey: 'sync.error.not_configured' });
+    return enrollDevice(app.ctx, app.cloud, input.code, app.machineId);
+  },
+  'sync:run': async (app) => {
+    if (readStore(app.db) !== null) requirePermission(app.currentSession(), 'settings.edit');
+    const r = await app.syncNow();
+    return { ran: r !== null, pushed: r?.pushed ?? 0, pulled: r?.pulled ?? 0, error: r?.error ?? null, needsPins: usersWithoutPin(app.ctx).length > 0 };
+  },
+  'sync:disconnect': (app) => {
+    requirePermission(app.currentSession(), 'settings.edit');
+    disconnectSync(app.ctx);
+    app.platform.emit('sync:changed', app.syncStatus());
+  },
+  // Login-screen helpers for a till that just joined: which users still need a PIN here, and setting it (never overrides one).
+  'sync:pendingUsers': (app) => {
+    const anyPin = app.db.prepare('SELECT 1 FROM users WHERE length(pin_hash) > 0 LIMIT 1').get() !== undefined;
+    if (anyPin) requirePermission(app.currentSession(), 'user.manage');
+    return usersWithoutPin(app.ctx);
+  },
+  // Without a session this works ONLY on a till where nobody has a PIN yet (a just-joined PC); afterwards the owner does it.
+  'sync:setPin': (app, input) => {
+    const anyPin = app.db.prepare('SELECT 1 FROM users WHERE length(pin_hash) > 0 LIMIT 1').get() !== undefined;
+    if (anyPin) requirePermission(app.currentSession(), 'user.manage');
+    setLocalPinOnce(app.ctx, input.userId, input.pin);
+  },
 };
 
 /** Channels that change shop data: refused once the trial has ended without a licence. */

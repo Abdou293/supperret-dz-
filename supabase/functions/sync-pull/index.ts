@@ -2,7 +2,7 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { syncPull } from '../_shared/handlers.ts';
 
-const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+const admin = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', { auth: { persistSession: false } });
 const secret = Deno.env.get('STORE_TOKEN_SECRET') ?? '';
 const salt = Deno.env.get('IP_HASH_SALT') ?? '';
 

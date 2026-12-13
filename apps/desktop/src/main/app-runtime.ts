@@ -7,9 +7,9 @@ import { ensureDeviceId, getMeta, META_KEYS, setMeta } from './services/meta.ser
 import { readSettings } from './services/settings.service.js';
 import { readStore } from './services/store.service.js';
 import { applyPendingRestore } from './services/backup.service.js';
+import { runSyncCycle, finishJoin, syncStatus as readSyncStatus, type CycleReport, type SyncTransport } from './services/sync.service.js';
 import { demoDataDir, isDemoDatabase, populateDemo, resetDemoFolder } from './services/demo.service.js';
 import { currentLicense } from './services/license.service.js';
-import { outboxCounts } from './services/outbox.service.js';
 import { AUDIT_ACTIONS, writeAudit } from './services/audit.service.js';
 import { ImportSessions } from './services/import.service.js';
 import { computeMachineId } from './security/machine-id.js';
@@ -230,18 +230,37 @@ export class AppRuntime {
     return real;
   }
 
+  /** The cloud connection (null when this build has no cloud URL). Set by the main process. */
+  cloud: SyncTransport | null = null;
+  private syncing = false;
+
   syncStatus(): SyncStatus {
-    const counts = outboxCounts(this.db);
-    const lastSync = getMeta(this.db, 'sync.last_at');
+    const st = readSyncStatus(this.ctx);
     return {
-      // Phase 2 turns this on once a device is enrolled and the licence allows it.
-      enabled: false,
-      lastSyncAt: lastSync,
-      pendingCount: counts.pending,
-      failedCount: counts.failed,
-      lastError: null,
-      syncing: false,
+      enabled: this.cloud !== null && st.enrolled && !st.paused,
+      lastSyncAt: st.lastOkAt,
+      pendingCount: st.pending,
+      failedCount: st.parked,
+      lastError: st.lastError,
+      syncing: this.syncing,
     };
+  }
+
+  /** One push+pull round. Never throws: the POS must not care whether the cloud is reachable. */
+  async syncNow(): Promise<CycleReport | null> {
+    if (this.cloud === null || this.syncing) return null;
+    const lic = this.licenseStatus();
+    if (lic.state === 'licensed' && !lic.syncActive) return null;       // a licence without the sync add-on
+    this.syncing = true;
+    this.platform.emit('sync:changed', this.syncStatus());
+    try {
+      const report = await runSyncCycle(this.ctx, this.cloud);
+      if (report.storeId !== null && this.ctx.storeId === null) finishJoin(this.ctx);
+      return report;
+    } finally {
+      this.syncing = false;
+      this.platform.emit('sync:changed', this.syncStatus());
+    }
   }
 
   /** Flushes and closes everything. Records a CLEAN shutdown marker. */

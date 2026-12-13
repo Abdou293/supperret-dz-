@@ -368,6 +368,11 @@ export interface ApiMap {
   'demo:set': { req: { on: boolean }; res: void };
   'license:apply': { req: { text: string | null }; res: { applied: boolean; status: LicenseStatus } };
   'sync:status': { req: void; res: SyncStatus };
+  'sync:enroll': { req: { code: string }; res: { joined: boolean } };
+  'sync:run': { req: void; res: { ran: boolean; pushed: number; pulled: number; error: string | null; needsPins: boolean } };
+  'sync:disconnect': { req: void; res: void };
+  'sync:pendingUsers': { req: void; res: { id: string; name: string; role: string }[] };
+  'sync:setPin': { req: { userId: string; pin: string }; res: void };
 }
 
 export type Channel = keyof ApiMap;
@@ -479,6 +484,11 @@ export const CHANNELS = [
   'license:apply',
   'demo:set',
   'sync:status',
+  'sync:enroll',
+  'sync:run',
+  'sync:disconnect',
+  'sync:pendingUsers',
+  'sync:setPin',
 ] as const satisfies readonly Channel[];
 
 /** Events the main process pushes to the renderer (one-way). */

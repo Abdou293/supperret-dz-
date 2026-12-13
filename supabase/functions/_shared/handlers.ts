@@ -67,7 +67,7 @@ export const syncPull: Handler = async (req, deps) => {
   const { data, error } = await deps.rpc('sync_pull_peers', { p_store_id: claims.store_id, p_claimed_owner: claims.owner_id, p_device_id: claims.sub, p_since: since, p_limit: 500 });
   if (error !== null) return error.code === '42501' ? json(403, { error: 'forbidden' }) : json(500, { error: 'server_error' });
   const rows = (data as { server_seq: number }[]) ?? [];
-  return json(200, { rows, cursor: rows.length > 0 ? rows[rows.length - 1]!.server_seq : since });
+  return json(200, { rows, cursor: rows.length > 0 ? (rows[rows.length - 1]?.server_seq ?? since) : since });
 };
 
 export const syncCommands: Handler = async (req, deps) => {
