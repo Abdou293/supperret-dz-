@@ -97,7 +97,7 @@ create trigger commands_fill_owner before insert on public.store_commands for ea
 
 -- ---------------------------------------------------------------- functions for Edge Functions only
 create or replace function public.sync_allowed_tables() returns text[] language sql immutable as $$
-  select array['categories','products','product_barcodes','product_batches','stock_movements','shifts','cash_movements',
+  select array['stores','categories','products','product_barcodes','product_batches','stock_movements','shifts','cash_movements',
                'suppliers','customers','customer_ledger','supplier_ledger','sales','sale_lines','sale_payments',
                'purchases','purchase_lines','stocktakes','stocktake_lines','users','audit_log']
 $$;
@@ -157,7 +157,7 @@ begin
     select x.server_seq, x.table_name, x.row_id, x.op, x.payload, x.device_id
       from public.sync_rows x
      where x.store_id = p_store_id and x.device_id <> p_device_id and x.server_seq > p_since
-       and x.table_name not in ('users', 'audit_log')
+       and x.table_name <> 'audit_log'
      order by x.server_seq
      limit least(greatest(p_limit, 1), 1000);
 end $$;

@@ -68,10 +68,10 @@ select pg_temp.denied('unknown store refused', $f$select public.sync_apply_batch
 select public.sync_apply_batch(:sc::uuid, :oc::uuid, 'till-2', $j$[
   {"id":"t2o1","table_name":"stock_movements","row_id":"m1","op":"insert","payload":{"qty_thousandths":-2000}},
   {"id":"t2o2","table_name":"audit_log","row_id":"a1","op":"insert","payload":{"x":1}}]$j$::jsonb);
-select pg_temp.expect('till-1 pulls till-2 stock movement only',
+select pg_temp.expect('till-1 pulls till-2 stock movement only (audit never)',
   (select count(*) from public.sync_pull_peers(:sc::uuid, :oc::uuid, 'till-1', 0)), 1);
-select pg_temp.expect('till-2 pulls till-1 business rows (not users)',
-  (select count(*) from public.sync_pull_peers(:sc::uuid, :oc::uuid, 'till-2', 0)), 5);
+select pg_temp.expect('till-2 pulls till-1 rows incl. users',
+  (select count(*) from public.sync_pull_peers(:sc::uuid, :oc::uuid, 'till-2', 0)), 6);
 select pg_temp.expect('cursor skips already pulled rows',
   (select count(*) from public.sync_pull_peers(:sc::uuid, :oc::uuid, 'till-2', (select max(server_seq) from public.sync_rows))), 0);
 select pg_temp.denied('pull with another owner claim refused', format($f$select * from public.sync_pull_peers(%L::uuid, %L::uuid, 'x', 0)$f$, :sc, :od));
