@@ -19,7 +19,7 @@ import { getMeta, META_KEYS, setMeta } from './meta.service.js';
 
 const KEEP_AUTO = 14;
 const AUTO_EVERY_MS = 20 * 3_600_000;
-const NAME_RE = /^grocerypos-(\d{8}-\d{6})-(manual|auto|before-restore)\.db$/;
+const NAME_RE = /^grocerypos-(\d{8}-\d{6})-(manual|auto|before-restore|before-update)\.db$/;
 export const PENDING_RESTORE = 'restore-pending.db';
 
 function stamp(d: Date): string {

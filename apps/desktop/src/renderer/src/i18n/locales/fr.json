@@ -1050,7 +1050,8 @@
     "kind": {
       "manual": "Manuelle",
       "auto": "Automatique",
-      "before-restore": "Avant restauration"
+      "before-restore": "Avant restauration",
+      "before-update": "Avant mise à jour"
     },
     "restoreWarning": "Cette restauration remplacera toutes les données actuelles du magasin par celles de la sauvegarde. Une copie des données actuelles est faite avant. Continuer ?",
     "stagedTitle": "Restauration prête",
@@ -1071,5 +1072,29 @@
     "enter": "Ouvrir le magasin de démonstration",
     "enterWarning": "Le logiciel redémarre sur un faux magasin séparé. Vos vraies données ne sont pas touchées et vous pouvez y revenir à tout moment.",
     "loginHint": "Magasin de démonstration — propriétaire : code 4729, caissier : code 3816"
+  },
+  "update": {
+    "title": "Mise à jour et diagnostic",
+    "intro": "Mise à jour hors ligne : placez Setup.exe et update.manifest sur une clé USB et choisissez update.manifest. Seule une mise à jour signée par le vendeur et plus récente est installée. Une sauvegarde est faite avant.",
+    "check": "Choisir le fichier de mise à jour",
+    "install": "Installer la mise à jour",
+    "confirm": "Une sauvegarde sera faite puis l'installateur s'ouvrira. Fermez l'application quand il apparaît. Continuer ?",
+    "started": "Installateur ouvert",
+    "found": "Mise à jour valide : version {{version}}",
+    "diag": "Enregistrer le fichier de diagnostic",
+    "diagSaved": "Diagnostic enregistré. Envoyez-le au support (ni PIN ni ventes).",
+    "error": {
+      "none": "Aucune mise à jour vérifiée"
+    },
+    "reason": {
+      "no_public_key": "Cette version n'a pas la clé du vendeur",
+      "format": "Fichier invalide",
+      "signature": "Signature incorrecte : fichier non émis par le vendeur",
+      "file_name": "Nom d'installateur refusé",
+      "not_newer": "Cette mise à jour n'est pas plus récente",
+      "file_missing": "Installateur introuvable à côté de update.manifest",
+      "size": "La taille de l'installateur ne correspond pas",
+      "hash": "Installateur modifié ou corrompu"
+    }
   }
 }

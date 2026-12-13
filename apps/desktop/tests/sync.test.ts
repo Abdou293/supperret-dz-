@@ -201,3 +201,24 @@ describe('setPin over IPC', () => {
     } finally { app.shutdown(); rmSync(dir, { recursive: true, force: true }); }
   });
 });
+
+
+describe('owner commands from the phone', () => {
+  it('applies a remote price change once, audits it, syncs it back, and rejects nonsense', async () => {
+    const { ctx, cloud, f } = tillA();
+    const p = addProduct(f, {}, { qtyThousandths: 5_000 });
+    await enrollDevice(ctx, cloud.transport(), 'NEW-0001-AAAA', 'M');
+    cloud.queueCommand({ id: 'c1', kind: 'price.update', args: { product_id: p.id, price_centimes: 15_500 } });
+    cloud.queueCommand({ id: 'c2', kind: 'price.update', args: { product_id: p.id, price_centimes: -5 } });
+    cloud.queueCommand({ id: 'c3', kind: 'price.update', args: { product_id: 'nope', price_centimes: 100 } });
+    cloud.queueCommand({ id: 'c4', kind: 'wipe.everything', args: {} });
+    await runSyncCycle(ctx, cloud.transport());
+    expect((ctx.db.prepare('SELECT price_centimes p FROM products WHERE id = ?').get(p.id) as { p: number }).p).toBe(15_500);
+    expect(cloud.commandQueue.map((c) => c.status)).toEqual(['done', 'failed', 'failed', 'unsupported']);
+    expect(count(f.t, "SELECT COUNT(*) c FROM audit_log WHERE action = 'product.price_changed'")).toBeGreaterThan(0);
+    await runSyncCycle(ctx, cloud.transport());                       // second round: nothing re-applied
+    expect((ctx.db.prepare('SELECT price_centimes p FROM products WHERE id = ?').get(p.id) as { p: number }).p).toBe(15_500);
+    const synced = [...cloud.rows.values()].find((r) => r.table_name === 'products' && r.row_id === p.id);
+    expect(synced?.payload.price_centimes).toBe(15_500);               // the new price reached the cloud (and the phone)
+  });
+});

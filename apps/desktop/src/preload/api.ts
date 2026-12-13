@@ -373,6 +373,9 @@ export interface ApiMap {
   'sync:disconnect': { req: void; res: void };
   'sync:pendingUsers': { req: void; res: { id: string; name: string; role: string }[] };
   'sync:setPin': { req: { userId: string; pin: string }; res: void };
+  'update:check': { req: void; res: { picked: boolean; ok: boolean; version: string | null; notes: string | null; reason: string | null } };
+  'update:install': { req: void; res: void };
+  'diagnostics:export': { req: void; res: { savedAs: string | null } };
 }
 
 export type Channel = keyof ApiMap;
@@ -489,6 +492,9 @@ export const CHANNELS = [
   'sync:disconnect',
   'sync:pendingUsers',
   'sync:setPin',
+  'update:check',
+  'update:install',
+  'diagnostics:export',
 ] as const satisfies readonly Channel[];
 
 /** Events the main process pushes to the renderer (one-way). */

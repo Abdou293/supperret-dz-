@@ -98,7 +98,7 @@ export interface BackupInfo {
   fileName: string;
   sizeBytes: number;
   createdAt: string;
-  kind: 'manual' | 'auto' | 'before-restore';
+  kind: 'manual' | 'auto' | 'before-restore' | 'before-update';
 }
 
 /** A translated table the renderer wants exported: the main process only lays it out. */

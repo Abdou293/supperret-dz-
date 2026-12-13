@@ -41,6 +41,7 @@ export interface PlatformAdapter {
   pickDatabaseFile?: () => Promise<string | null>;
   /** Lets the user choose a licence file (.lic / .txt); returns its path or null. */
   pickLicenseFile?: () => Promise<string | null>;
+  pickUpdateManifest?: () => Promise<string | null>;
   /** Restarts the application (used to apply a staged restore). */
   relaunch?: () => void;
   /** Pushes a one-way event to the renderer. */
@@ -232,6 +233,8 @@ export class AppRuntime {
 
   /** The cloud connection (null when this build has no cloud URL). Set by the main process. */
   cloud: SyncTransport | null = null;
+  /** An installer whose signature and hash were verified and that waits for the owner's confirmation. */
+  pendingUpdate: string | null = null;
   private syncing = false;
 
   syncStatus(): SyncStatus {

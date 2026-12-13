@@ -5,6 +5,8 @@ import { markSynced, markFailed, type OutboxRow } from './outbox.service.js';
 import { nextCounter } from './store.service.js';
 import { writeSettings } from './settings.service.js';
 import { hashPin, encodeParams } from '../security/pin.js';
+import { writeAudit, AUDIT_ACTIONS } from './audit.service.js';
+import { enqueue } from './outbox.service.js';
 import { searchTokensFor, writeSearchTokens } from '../db/search-index.js';
 
 /**
@@ -23,6 +25,7 @@ const BATCH = 200;
 export interface PushRow { id: string; table_name: string; row_id: string; op: string; payload: Record<string, unknown> }
 export interface PeerRow { server_seq: number; table_name: string; row_id: string; op: string; payload: Record<string, unknown>; device_id: string }
 export interface PushResult { accepted: string[]; rejected: { id: string; code: string }[]; server_seq: number }
+export interface CloudCommand { id: string; kind: string; args: Record<string, unknown> }
 export interface EnrollResult { storeId: string; ownerId: string; storeToken: string; joined: boolean }
 
 export class SyncNetworkError extends Error {}
@@ -33,6 +36,8 @@ export interface SyncTransport {
   enroll(req: { enrollCode: string; deviceId: string; machineId: string; storeName: string }): Promise<EnrollResult>;
   push(req: { token: string; storeId: string; deviceId: string; rows: PushRow[] }): Promise<PushResult>;
   pull(req: { token: string; since: number }): Promise<{ rows: PeerRow[]; cursor: number }>;
+  commands(req: { token: string }): Promise<CloudCommand[]>;
+  ack(req: { token: string; id: string; status: 'done' | 'failed' | 'unsupported' }): Promise<void>;
 }
 
 // ------------------------------------------------------------------ state
@@ -135,6 +140,7 @@ export async function runSyncCycle(ctx: AppContext, transport: SyncTransport): P
       setState(ctx.db, K.cursor, String(res.cursor), ctx.now());
       if (res.rows.length < 500) break;
     }
+    await runCommands(ctx, transport, token);
     setState(ctx.db, K.lastOk, ctx.now(), now);
     setState(ctx.db, K.lastError, null, now);
     if (report.conflicts > 0) setState(ctx.db, K.conflicts, String(Number(getState(ctx.db, K.conflicts) ?? 0) + report.conflicts), now);
@@ -279,4 +285,35 @@ export function setLocalPinOnce(ctx: AppContext, userId: string, pin: string): v
   if (row === undefined) throw new AppError('CONFLICT', 'this user already has a PIN here', { messageKey: 'sync.error.pin_exists' });
   const h = hashPin(pin);
   ctx.db.prepare('UPDATE users SET pin_hash = ?, pin_salt = ?, pin_algo = ?, pin_params = ?, updated_at = ? WHERE id = ?').run(h.hash, h.salt, h.algo, encodeParams(h.params), ctx.now(), userId);
+}
+
+
+// ------------------------------------------------------------------ owner commands (from the phone)
+/** Commands the owner queued remotely. Each is validated, applied in one transaction, written to the audit log, and acknowledged. */
+async function runCommands(ctx: AppContext, transport: SyncTransport, token: string): Promise<void> {
+  const list = await transport.commands({ token });
+  for (const c of list) {
+    let status: 'done' | 'failed' | 'unsupported';
+    try { status = applyCommand(ctx, c); } catch { status = 'failed'; }
+    await transport.ack({ token, id: c.id, status });
+  }
+}
+
+export function applyCommand(ctx: AppContext, c: CloudCommand): 'done' | 'failed' | 'unsupported' {
+  const storeId = ctx.storeId;
+  if (storeId === null) return 'failed';
+  const now = ctx.now();
+  if (c.kind === 'price.update') {
+    const id = c.args.product_id; const price = c.args.price_centimes;
+    if (typeof id !== 'string' || typeof price !== 'number' || !Number.isInteger(price) || price <= 0 || price > 100_000_000) return 'failed';
+    const old = ctx.db.prepare<[string, string], { price_centimes: number; name_ar: string }>('SELECT price_centimes, name_ar FROM products WHERE id = ? AND store_id = ? AND deleted_at IS NULL').get(id, storeId);
+    if (old === undefined) return 'failed';
+    ctx.db.transaction(() => {
+      ctx.db.prepare('UPDATE products SET price_centimes = ?, updated_at = ? WHERE id = ?').run(price, now, id);
+      enqueue(ctx.db, { table: 'products', rowId: id, op: 'update', payload: { id, store_id: storeId, price_centimes: price, updated_at: now }, storeId, deviceId: ctx.deviceId }, now);
+      writeAudit(ctx, { action: AUDIT_ACTIONS.priceChanged, userName: 'owner (remote)', entityTable: 'products', entityId: id, metadata: { from: old.price_centimes, to: price, remote: true, product: old.name_ar } });
+    }).immediate();
+    return 'done';
+  }
+  return 'unsupported';
 }

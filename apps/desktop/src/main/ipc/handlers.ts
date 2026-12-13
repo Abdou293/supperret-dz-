@@ -34,6 +34,8 @@ import { createBackup, listBackups, readBackup, stageRestore } from '../services
 import { exportFileName, tableToCsvBytes, tableToHtml, tableToXlsx, validateTable } from '../services/export.service.js';
 import { statSync, readFileSync } from 'node:fs';
 import { activateLicense } from '../services/license.service.js';
+import { checkUpdate, type UpdateCheck } from '../services/update.service.js';
+import { buildDiagnostics } from '../services/diagnostics.service.js';
 import { disconnectSync, enrollDevice, setLocalPinOnce, usersWithoutPin } from '../services/sync.service.js';
 import { demoSaleAllowed, setDemoRequested } from '../services/demo.service.js';
 import type { AppRuntime } from '../app-runtime.js';
@@ -596,6 +598,28 @@ export const handlers: HandlerMap = {
   },
 
   'sync:status': (app) => app.syncStatus(),
+  // Offline update from a USB stick: pick update.manifest → signature + version + installer hash are checked → backup → open the installer.
+  'update:check': async (app) => {
+    requirePermission(app.currentSession(), 'settings.edit');
+    const path = (await app.platform.pickUpdateManifest?.()) ?? null;
+    if (path === null) return { picked: false, ok: false, version: null, notes: null, reason: null };
+    const r: UpdateCheck = await checkUpdate(path, app.ctx.appVersion);
+    app.pendingUpdate = r.ok ? r.file : null;
+    return r.ok ? { picked: true, ok: true, version: r.version, notes: r.notes, reason: null } : { picked: true, ok: false, version: null, notes: null, reason: r.reason };
+  },
+  'update:install': async (app) => {
+    const session = requirePermission(app.currentSession(), 'settings.edit');
+    if (app.pendingUpdate === null) throw new AppError('CONFLICT', 'no verified update is waiting', { messageKey: 'update.error.none' });
+    await createBackup(app.ctx, 'before-update', session);
+    const file = app.pendingUpdate;
+    app.pendingUpdate = null;
+    await app.platform.openPath(file);
+  },
+  'diagnostics:export': async (app) => {
+    requirePermission(app.currentSession(), 'settings.edit');
+    const text = buildDiagnostics(app.ctx, { machineId: app.machineId, licenseState: app.licenseStatus().state });
+    return app.platform.saveFile({ suggestedName: `grocerypos-diagnostics-${app.ctx.now().slice(0, 10)}.json`, bytes: new TextEncoder().encode(text), defaultDir: app.paths.exportsDir });
+  },
   // A PC that has no shop yet (joining an existing store) may enrol without logging in; a configured shop needs its owner.
   'sync:enroll': async (app, input) => {
     if (readStore(app.db) !== null) requirePermission(app.currentSession(), 'settings.edit');

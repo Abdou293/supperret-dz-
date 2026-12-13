@@ -92,6 +92,11 @@ function platformAdapter(): PlatformAdapter {
       const choice = mainWindow !== null && !mainWindow.isDestroyed() ? await dialog.showOpenDialog(mainWindow, options) : await dialog.showOpenDialog(options);
       return choice.canceled ? null : (choice.filePaths[0] ?? null);
     },
+    pickUpdateManifest: async () => {
+      const options = { properties: ['openFile' as const], filters: [{ name: 'Update', extensions: ['manifest'] }] };
+      const choice = mainWindow !== null && !mainWindow.isDestroyed() ? await dialog.showOpenDialog(mainWindow, options) : await dialog.showOpenDialog(options);
+      return choice.canceled ? null : (choice.filePaths[0] ?? null);
+    },
     relaunch: () => {
       app.relaunch();
       app.quit(); // runs before-quit, so the database is closed cleanly before the swap

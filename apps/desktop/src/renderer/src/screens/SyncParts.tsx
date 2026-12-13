@@ -132,3 +132,44 @@ export function JoinStore({ onBack }: { onBack: () => void }): ReactNode {
     </div>
   );
 }
+
+/** Settings → updates from a USB stick, and the support bundle. */
+export function MaintenancePanel(): ReactNode {
+  const { t } = useTranslation();
+  const toast = useAppStore((s) => s.toast);
+  const canEdit = usePermission('settings.edit');
+  const [found, setFound] = useState<{ version: string; notes: string | null } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  if (!canEdit) return null;
+
+  const check = async (): Promise<void> => {
+    setError(null); setFound(null);
+    const r = await tryCall('update:check');
+    if (!r.ok) { setError(t(r.error.messageKey)); return; }
+    if (!r.data.picked) return;
+    if (r.data.ok && r.data.version !== null) setFound({ version: r.data.version, notes: r.data.notes });
+    else setError(t(`update.reason.${r.data.reason ?? 'format'}`));
+  };
+  const install = async (): Promise<void> => {
+    if (!window.confirm(t('update.confirm'))) return;
+    const r = await tryCall('update:install');
+    if (!r.ok) setError(t(r.error.messageKey)); else toast('ok', t('update.started'));
+  };
+  const diag = async (): Promise<void> => {
+    const r = await tryCall('diagnostics:export');
+    if (r.ok && r.data.savedAs !== null) toast('ok', t('update.diagSaved'));
+  };
+
+  return (
+    <Card title={t('update.title')}>
+      <p className="muted">{t('update.intro')}</p>
+      {error !== null && <Banner tone="danger">{error}</Banner>}
+      {found !== null && <Banner tone="ok">{t('update.found', { version: found.version })}{found.notes !== null ? ` — ${found.notes}` : ''}</Banner>}
+      <div className="row wrap">
+        <Button onClick={() => void check()}>{t('update.check')}</Button>
+        {found !== null && <Button variant="primary" onClick={() => void install()}>{t('update.install')}</Button>}
+        <Button variant="ghost" onClick={() => void diag()}>{t('update.diag')}</Button>
+      </div>
+    </Card>
+  );
+}

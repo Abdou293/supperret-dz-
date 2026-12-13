@@ -27,5 +27,10 @@ export function httpTransport(baseUrl: string, fetchImpl: typeof fetch = fetch, 
     },
     push: (req) => call<PushResult>('sync-push', { store_id: req.storeId, device_id: req.deviceId, rows: req.rows }, req.token),
     pull: (req) => call<{ rows: PeerRow[]; cursor: number }>('sync-pull', { since: req.since }, req.token),
+    async commands(req) {
+      const r = await call<{ commands: { id: string; kind: string; args: Record<string, unknown> }[] }>('sync-commands', { action: 'list' }, req.token);
+      return Array.isArray(r.commands) ? r.commands : [];
+    },
+    async ack(req) { await call('sync-commands', { action: 'ack', id: req.id, status: req.status }, req.token); },
   };
 }

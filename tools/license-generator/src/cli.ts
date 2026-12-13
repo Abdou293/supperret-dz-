@@ -1,7 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkLicense, createKeyPair, IssueError, issueLicense, publicKeyFileText } from './core.js';
+import { createHash } from 'node:crypto';
+import { basename } from 'node:path';
+import { checkLicense, createKeyPair, IssueError, issueLicense, publicKeyFileText, signUpdate } from './core.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const keysDir = join(root, 'keys');
@@ -74,13 +76,30 @@ function verifyFile(file: string | undefined): void {
   else process.stdout.write(`VALID\n  store: ${payload.store_name}\n  owner: ${payload.owner_ref}\n  machine: ${payload.machine_id}\n  sync: ${payload.features.sync?.expires_at.slice(0, 10) ?? 'none'}\n`);
 }
 
+function signUpdateFile(a: Record<string, string>): void {
+  if (!existsSync(privateFile)) die('no key yet. Run:  npm run license:gen -- init');
+  const file = a.file ?? '';
+  if (file === '' || !existsSync(file)) die('usage: update --file path\\Setup.exe --version 1.2.0 [--notes "text"]');
+  try {
+    const bytes = readFileSync(file);
+    const text = signUpdate({ privatePem: readFileSync(privateFile, 'utf8'), version: a.version ?? '', fileName: basename(file), sha256: createHash('sha256').update(bytes).digest('hex'), size: bytes.length, ...(a.notes === undefined ? {} : { notes: a.notes }) });
+    const out = join(dirname(resolve(file)), 'update.manifest');
+    writeFileSync(out, text);
+    process.stdout.write(`Update manifest written: ${out}\nCopy BOTH files to the USB stick: ${basename(file)} and update.manifest\n`);
+  } catch (error) {
+    die(error instanceof IssueError ? error.message : String(error));
+  }
+}
+
 const [cmd, ...rest] = process.argv.slice(2);
 if (cmd === 'init') init();
 else if (cmd === 'new') newLicense(args(rest));
 else if (cmd === 'verify') verifyFile(rest[0]);
+else if (cmd === 'update') signUpdateFile(args(rest));
 else
   process.stdout.write(`GroceryPOS licence generator (vendor only)
   init                                   create your signing key (once)
   new --store "NAME" --owner OWN-0001 --machine XXXXX-XXXXX-XXXXX-XXXXX-XXXXX [--sync 2027-12-31] [--out file.lic]
   verify file.lic
+  update --file Setup.exe --version 1.2.0 [--notes "text"]   sign an offline update for the USB stick
 `);

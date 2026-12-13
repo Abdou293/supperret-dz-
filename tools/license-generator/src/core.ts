@@ -63,6 +63,18 @@ export function issueLicense(input: IssueInput): { text: string; payload: Licens
   return { text: wrapLicense(encodeLicense(json, signature)), payload };
 }
 
+export interface UpdateInput { privatePem: string; version: string; fileName: string; sha256: string; size: number; notes?: string; now?: Date }
+
+/** Signs an update manifest `UPD1.<json>.<signature>` for the installer file. */
+export function signUpdate(input: UpdateInput): string {
+  if (!/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(input.version)) throw new IssueError('version must look like 1.2.0');
+  if (!/^[A-Za-z0-9._ -]{1,100}\.exe$/.test(input.fileName)) throw new IssueError('installer must be a plain .exe file name');
+  if (!/^[0-9a-f]{64}$/.test(input.sha256)) throw new IssueError('bad sha256');
+  const json = JSON.stringify({ v: 1, version: input.version, file_name: input.fileName, sha256: input.sha256, size: input.size, issued_at: (input.now ?? new Date()).toISOString(), ...(input.notes === undefined ? {} : { notes: input.notes.slice(0, 500) }) });
+  const sig = sign(null, Buffer.from(json, 'utf8'), createPrivateKey(input.privatePem));
+  return `UPD1.${toBase64Url(Buffer.from(json, 'utf8'))}.${toBase64Url(sig)}`;
+}
+
 /** Signature-only check (the machine is checked by the app). */
 export function checkLicense(text: string, publicB64: string): LicensePayload | null {
   const raw = fromBase64Url(publicB64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''));

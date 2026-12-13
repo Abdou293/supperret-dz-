@@ -1,3 +1,4 @@
+import type { CloudCommand } from '@main/services/sync.service.js';
 import { SyncAuthError, SyncNetworkError, type EnrollResult, type PeerRow, type PushResult, type PushRow, type SyncTransport } from '@main/services/sync.service.js';
 
 /** An in-memory cloud with the SAME rules as supabase/migrations (idempotent batches, latest state per row, peer pull). */
@@ -11,6 +12,9 @@ export class FakeCloud {
   down = false;
   dropNextReply = false;
   allowed = new Set(['stores', 'categories', 'products', 'product_barcodes', 'product_batches', 'stock_movements', 'shifts', 'cash_movements', 'suppliers', 'customers', 'customer_ledger', 'supplier_ledger', 'sales', 'sale_lines', 'sale_payments', 'purchases', 'purchase_lines', 'stocktakes', 'stocktake_lines', 'users', 'audit_log']);
+
+  commandQueue: (CloudCommand & { status: string })[] = [];
+  queueCommand(c: CloudCommand): void { this.commandQueue.push({ ...c, status: 'pending' }); }
 
   issueCode(code: string, storeKey: string | null): void { this.codes.set(code, { storeKey }); }
   revokeAll(): void { for (const t of this.tokens.values()) t.revoked = true; }
@@ -43,6 +47,16 @@ export class FakeCloud {
         }
         if (this.dropNextReply) { this.dropNextReply = false; throw new SyncNetworkError('reply lost'); }   // committed, but the till never hears
         return { accepted, rejected, server_seq: this.seq };
+      },
+      commands: async (req) => {
+        if (this.down) throw new SyncNetworkError('offline');
+        this.auth(req.token);
+        return this.commandQueue.filter((c) => c.status === 'pending').map(({ status: _s, ...c }) => c);
+      },
+      ack: async (req) => {
+        this.auth(req.token);
+        const c = this.commandQueue.find((x) => x.id === req.id && x.status === 'pending');
+        if (c !== undefined) c.status = req.status;
       },
       pull: async (req) => {
         if (this.down) throw new SyncNetworkError('offline');
