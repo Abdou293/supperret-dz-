@@ -14,6 +14,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 export default tseslint.config(
   {
     ignores: [
+      'apps/owner-pwa/public/**',
       '**/node_modules/**',
       '**/dist/**',
       '**/out/**',
