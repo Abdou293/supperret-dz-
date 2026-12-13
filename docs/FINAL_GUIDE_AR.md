@@ -116,3 +116,10 @@ npm run license:gen -- update --file apps\desktop\release\GroceryPOS-DZ-Setup-1.
 - Setup.exe لم يُبنَ على Linux. ابنِه على Windows بـ `npm run usb`.
 - انتقال المخزون بين عدة محلات (Multi-store transfers) لم يُبنَ.
 - مهام الحذف الدوري (pg_cron: الاحتفاظ 13 شهرًا للمبيعات...) لم تُبنَ بعد، وشاشة إلغاء رموز الأجهزة في لوحة الإدارة غير موجودة (تُلغى بـ SQL).
+
+---
+## حالة السحابة (مشروع Supabase المجاني)
+- المشروع: `grocerypos-dz` — المعرّف `gwrphowmgceljicfcyzs` — المنطقة eu-west-3 — خطة Free (0$).
+- المهاجرات 1–5 مطبّقة. كل الجداول RLS مفعّل + إجباري، ولا صلاحيات anon على أي جدول.
+- تحذيرات المدقق المتبقية مقصودة: دوال المشرف تتحقق من `is_admin()` داخليًا، ودوال `current_owner_id/is_admin` لازمة لسياسات RLS.
+- لم يتم بعد: نشر Edge Functions، ضبط الأسرار (`STORE_TOKEN_SECRET`, `IP_HASH_SALT`)، تفعيل MFA وإغلاق التسجيل، إنشاء حساب المشرف.
