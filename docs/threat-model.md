@@ -72,3 +72,21 @@ Re-read this file and update it when: a new IPC channel is added that writes
 data; the licence format changes; any Supabase table, view, policy or Edge
 Function is added; the admin panel gains a capability; or a backup format
 changes.
+
+
+## Cloud and updates (added P2/P3)
+
+| Threat | Control (and where it is tested) |
+|---|---|
+| Owner A reads owner B's rows | RLS on every cloud table with `owner_id`; functions take owner/store from the signed token, never the body (`supabase/tests/rls_*.sql`, 99 checks; `supabase/functions/tests`) |
+| The vendor (admin) reads a shop's sales | No admin policy exists on `sync_rows`; asserted by test |
+| Stolen / leaked store token | Tokens are HS256 with a secret only the Edge Functions hold, carry `jti`, are checked against `store_tokens.revoked_at` on EVERY call, scoped to one store; revoke with one SQL statement (no admin screen yet) |
+| Enrolment code guessing | Codes are 12 hex chars, single use, 72 h, stored hashed; 10 failures/hour per IP then 429 (failures are logged outside the failing transaction: tested) |
+| A till replays or reorders a batch | Idempotent by outbox id (`sync_applied`), atomic per batch, ordered by `seq` |
+| Compromised owner phone login | Owner can only read his rows and queue 5 command kinds for his own stores; the desktop validates every command again (price range, product exists) and audits it |
+| Fake / downgraded / swapped update | Update manifest signed with the vendor Ed25519 key, newer version only, installer SHA-256 + size checked, plain `.exe` name only; backup taken first |
+| PIN hashes in the cloud | Redacted before queueing; a joined till has NO PIN until set locally; `setPin` works unauthenticated only while nobody on that PC has a PIN |
+| Diagnostics leaking secrets | Bundle has health facts and a log tail only; tests assert no token/PIN/owner name |
+
+Known residual risks: the store token lives in the shop PC's SQLite file (an Administrator on that PC can read it; revoke if a PC is stolen);
+the push function and Realtime need a one-time check on a real project.

@@ -1,6 +1,6 @@
 # Sync protocol
 
-Status: **designed in P1, implemented in P2.** The desktop app already writes
+Status: **implemented locally in P2** (desktop client, SQL, Edge Functions; not yet run against a real Supabase project). The desktop app already writes
 the `sync_outbox` rows this document consumes, so nothing has to be migrated
 when the cloud side is built.
 
@@ -196,3 +196,14 @@ sync_pull_peers(store_id, owner_id, device_id, since_server_seq)
 
 Schema: `supabase/migrations/20261211000002_sync_core.sql`.
 Tests: `bash supabase/tests/run.sh` (70 checks on throw-away local Postgres).
+
+
+## As built (P2)
+
+- Cloud keeps ONE row per `(store, table, row_id)` and **merges** payloads (`old || new`), because the desktop sometimes sends partial updates.
+- Edge Functions: `enroll`, `sync-push`, `sync-pull`, `sync-commands`. Logic in `supabase/functions/_shared/handlers.ts` (unit-tested with injected dependencies).
+- Desktop: `sync.service.ts` (cycle, peer apply with derived caches rebuilt from ledgers), `sync-http.ts` (transport), runs every 60 s from the main process; a licence without the sync add-on skips it.
+- Commands applied by the desktop: `price.update`. Others are acknowledged `unsupported` (never retried forever).
+- Receipt / purchase numbers are per till: unique on `(store, device, number)` (migration 004).
+- A joined till receives users WITHOUT PINs; each PIN is chosen on that PC and never leaves it.
+- Not built: monthly opening rows / pruning jobs (`pg_cron` retention), multi-store stock transfers.

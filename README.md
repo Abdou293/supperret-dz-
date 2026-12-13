@@ -79,9 +79,21 @@ by `apps/desktop/scripts/run-vitest.mjs`.
   hardening (every permission request refused), and measured performance and
   power-cut tests.
 
-Verified by: `npm run lint` clean, `npm run typecheck` clean, **464 tests
-passing** (157 shared + 307 desktop), `npm run build` succeeding, and a
-Playwright smoke test that drives the real built application end to end.
+**Phase 2/3 (built and tested locally; NOT yet run against a real Supabase project):**
+vendor admin panel (`apps/admin`, password + authenticator code), cloud schema with RLS
+(`supabase/migrations`), enrolment codes and revocable store tokens, Edge Functions,
+desktop sync (push, other tills' changes, joining an extra till, per-till receipt numbers),
+owner phone app (`apps/owner-pwa`), remote price change, push-subscription table,
+signed offline updates, diagnostics bundle. Demo mode is disposable and capped.
+Not built: multi-store stock transfers, retention jobs, device-revocation screen.
+
+Verified by: `npm run lint` clean, `npm run typecheck` clean, **521 automated checks**:
+157 shared + 330 desktop tests (vitest), 7 admin, 7 owner-app, 10 Edge Function tests, and
+**99 SQL checks on a throw-away local Postgres** (`bash supabase/tests/run.sh`) proving
+owner A cannot read owner B's rows; `npm run build` succeeding, and a Playwright smoke test
+that drives the real built application end to end.
+
+**Start here:** `docs/FINAL_GUIDE_AR.md` (build Setup.exe, licences, cloud setup, onboarding, checklist).
 
 See `docs/architecture.md` for the milestone table.
 
@@ -96,6 +108,8 @@ See `docs/architecture.md` for the milestone table.
 | `docs/threat-model.md` | what we protect, from whom, with what — and what we do not |
 | `docs/deployment.md` | build, installer, data locations, release checklist |
 | `docs/runbook-support.md` | what to do when a shopkeeper calls |
+| `docs/FINAL_GUIDE_AR.md` | the seller's step-by-step guide (Arabic) |
+| `docs/ADMIN_PANEL.md` | the vendor admin panel |
 
 ## Security rules that are not negotiable
 

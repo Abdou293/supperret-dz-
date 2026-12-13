@@ -58,6 +58,7 @@ function Owners(): ReactNode {
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [code, setCode] = useState<{ owner: string; value: string; join: boolean } | null>(null);
 
   useEffect(() => {
     let off = false;
@@ -82,9 +83,30 @@ function Owners(): ReactNode {
     if (err === null) { await log(`owner.${status}`, 'owners', o.id); setToken((n) => n + 1); }
   }, []);
 
+  // A one-time code that links ONE shop PC to this owner's cloud space. Shown once; only its hash is stored.
+  const makeCode = async (o: Owner, join: boolean): Promise<void> => {
+    let storeId: string | null = null;
+    if (join) {
+      const { data } = await supabase.from('stores').select('id').eq('owner_id', o.id).is('deleted_at', null).order('created_at').limit(1);
+      storeId = (data?.[0] as { id: string } | undefined)?.id ?? null;
+      if (storeId === null) { setError('لا يوجد محل لهذا المالك بعد: أنشئ رمز «محل جديد» أولًا.'); return; }
+    }
+    const { data, error: err } = await supabase.rpc('admin_create_enroll_code', { p_owner_id: o.id, p_store_id: storeId, p_valid_hours: 72 });
+    if (err !== null || typeof data !== 'string') { setError('تعذّر إنشاء الرمز.'); return; }
+    setError(null); setCode({ owner: o.name, value: data, join });
+  };
+
   return (
     <div className="card">
       <h2>المالكون</h2>
+      {code !== null && (
+        <div className="card ok" role="status">
+          <b>رمز الربط لـ {code.owner} ({code.join ? 'جهاز إضافي لنفس المحل' : 'محل جديد'}):</b>
+          <code dir="ltr" style={{ fontSize: '1.4rem' }}>{code.value}</code>
+          <span className="muted">يظهر مرة واحدة فقط، صالح 72 ساعة ولمرة واحدة. أرسله للزبون عبر واتساب.</span>
+          <button onClick={() => setCode(null)}>إخفاء</button>
+        </div>
+      )}
       <form className="row" onSubmit={(e) => void add(e)}>
         <label>الاسم<input required minLength={2} maxLength={80} value={name} onChange={(e) => setName(e.target.value)} /></label>
         <label>البريد<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} dir="ltr" /></label>
@@ -97,7 +119,7 @@ function Owners(): ReactNode {
           <tbody>{rows.map((o) => (
             <tr key={o.id}><td>{o.name}</td><td dir="ltr">{o.email ?? '—'}</td><td dir="ltr">{o.phone ?? '—'}</td>
               <td><span className={`badge ${o.status === 'suspended' ? 'bad' : ''}`}>{o.status === 'active' ? 'نشط' : 'موقوف'}</span></td>
-              <td>{fmtDate(o.created_at)}</td><td><button className={o.status === 'active' ? 'danger' : ''} onClick={() => void toggle(o)}>{o.status === 'active' ? 'إيقاف' : 'تفعيل'}</button></td></tr>
+              <td>{fmtDate(o.created_at)}</td><td><button className={o.status === 'active' ? 'danger' : ''} onClick={() => void toggle(o)}>{o.status === 'active' ? 'إيقاف' : 'تفعيل'}</button> <button onClick={() => void makeCode(o, false)}>رمز: محل جديد</button> <button onClick={() => void makeCode(o, true)}>رمز: جهاز إضافي</button></td></tr>
           ))}</tbody></table>
       )}
     </div>
