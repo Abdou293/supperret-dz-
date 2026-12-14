@@ -123,3 +123,14 @@ npm run license:gen -- update --file apps\desktop\release\GroceryPOS-DZ-Setup-1.
 - المهاجرات 1–5 مطبّقة. كل الجداول RLS مفعّل + إجباري، ولا صلاحيات anon على أي جدول.
 - تحذيرات المدقق المتبقية مقصودة: دوال المشرف تتحقق من `is_admin()` داخليًا، ودوال `current_owner_id/is_admin` لازمة لسياسات RLS.
 - لم يتم بعد: نشر Edge Functions، ضبط الأسرار (`STORE_TOKEN_SECRET`, `IP_HASH_SALT`)، تفعيل MFA وإغلاق التسجيل، إنشاء حساب المشرف.
+
+---
+## لوحة إصدار التراخيص (محلية على جهازك)
+```
+npm run license:gen -- dashboard
+```
+ثم افتح المتصفح على `http://localhost:4711`. تعمل على جهازك فقط (127.0.0.1)، والمفتاح الخاص لا يغادر جهازك أبدًا.
+- أدخل اسم المحل + رقم الجهاز الذي أرسله الزبون → "إصدار الترخيص" → انسخ النص أو نزّل ملف `.lic`.
+- قبل أول استعمال نفّذ مرة واحدة `npm run license:gen -- init` واحفظ نسخة من `tools/license-generator/keys/private.pem`.
+- سجل كل التراخيص الصادرة محفوظ في `tools/license-generator/out/register.json` (احفظ نسخة منه أيضًا).
+- نفس المحل/الجهاز مرتين: تظهر لك لوحة تنبيهًا.

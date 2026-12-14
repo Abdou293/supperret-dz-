@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { basename } from 'node:path';
+import { startDashboard } from './dashboard.js';
 import { checkLicense, createKeyPair, IssueError, issueLicense, publicKeyFileText, signUpdate } from './core.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -96,10 +97,12 @@ if (cmd === 'init') init();
 else if (cmd === 'new') newLicense(args(rest));
 else if (cmd === 'verify') verifyFile(rest[0]);
 else if (cmd === 'update') signUpdateFile(args(rest));
+else if (cmd === 'dashboard') startDashboard(root, Number(args(rest).port ?? '4711'));
 else
   process.stdout.write(`GroceryPOS licence generator (vendor only)
   init                                   create your signing key (once)
   new --store "NAME" --owner OWN-0001 --machine XXXXX-XXXXX-XXXXX-XXXXX-XXXXX [--sync 2027-12-31] [--out file.lic]
+  dashboard [--port 4711]                open the local licence dashboard in your browser
   verify file.lic
   update --file Setup.exe --version 1.2.0 [--notes "text"]   sign an offline update for the USB stick
 `);
