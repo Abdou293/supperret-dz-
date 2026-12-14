@@ -18,7 +18,15 @@ small{color:#64748b}
 </style></head><body>
 <header>🔑 لوحة تراخيص GroceryPOS (محلية — لك وحدك)</header>
 <main>
-<div id="nokey" class="err" style="display:none">لا يوجد مفتاح توقيع بعد. أغلق اللوحة ونفّذ مرة واحدة: <span class="ltr">npm run license:gen -- init</span> ثم احفظ نسخة من المفتاح الخاص.</div>
+<div id="nokey" class="err" style="display:none">لا يوجد مفتاح توقيع بعد. اضغط الزر ① أدناه.</div>
+<div class="card"><h3>الإعداد والبناء (بدون أوامر)</h3>
+<p id="keystate"></p>
+<button id="init">① إنشاء مفتاح التوقيع (مرة واحدة)</button>
+<button id="bk" class="sec">نسخة احتياطية من المفتاح الخاص</button>
+<button id="build">② بناء Setup.exe</button>
+<button id="open" class="sec">فتح مجلد البرنامج</button>
+<p><small>الترتيب: ① ثم احفظ النسخة الاحتياطية، ثم ② (يستغرق عدة دقائق). إن أنشأت المفتاح بعد البناء فأعد البناء.</small></p>
+<div id="jobbox" style="display:none"><b id="jobname"></b> <span id="jobst"></span><textarea id="joblog" readonly style="height:160px"></textarea></div></div>
 <div class="card"><h3>إصدار ترخيص جديد (دائم، لجهاز واحد)</h3>
 <label>اسم المحل</label><input id="store" placeholder="مثال: سوبيرات النور">
 <label>رقم الجهاز (Machine ID) — يرسله الزبون من التطبيق</label><input id="machine" class="ltr" placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX">
@@ -36,7 +44,7 @@ small{color:#64748b}
 const T='__TOKEN__';const $=id=>document.getElementById(id);let last=null;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function download(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'}));a.download=name;a.click();}
-async function load(){const s=await (await fetch('/api/state')).json();$('nokey').style.display=s.hasKey?'none':'block';
+async function load(){const s=await (await fetch('/api/state')).json();$('nokey').style.display=s.hasKey?'none':'block';$('keystate').innerHTML=s.hasKey?'🟢 مفتاح التوقيع موجود':'🔴 لا يوجد مفتاح توقيع بعد';
 $('rows').innerHTML=s.list.map(e=>'<tr><td>'+esc(e.store)+'</td><td class="ltr">'+esc(e.owner)+'</td><td class="ltr">'+esc(e.machine)+'</td><td>'+esc(e.sync||'—')+'</td><td>'+esc(e.issued_at.slice(0,10))+'</td><td><button class="sec" data-id="'+esc(e.license_id)+'">تنزيل</button></td></tr>').join('')||'<tr><td colspan="6">لا شيء بعد</td></tr>';
 document.querySelectorAll('button[data-id]').forEach(b=>b.onclick=async()=>{const r=await (await fetch('/api/license/'+b.dataset.id)).json();download(r.file,r.text);});}
 $('go').onclick=async()=>{$('msg').innerHTML='';$('result').style.display='none';
@@ -47,5 +55,18 @@ $('copy').onclick=async()=>{await navigator.clipboard.writeText($('txt').value);
 $('dl').onclick=()=>last&&download(last.file,last.text);
 $('vgo').onclick=async()=>{const r=await (await fetch('/api/verify',{method:'POST',headers:{'x-dash-token':T},body:$('vtxt').value})).json();
 $('vmsg').innerHTML=r.valid?'<div class="ok">صالح ✔ — '+esc(r.store)+' — '+esc(r.machine)+'</div>':'<div class="err">غير صالح: التوقيع لا يطابق مفتاحك</div>';};
+
+const post=(u)=>fetch(u,{method:'POST',headers:{'x-dash-token':T}});
+async function act(u){const r=await post(u);const j=await r.json();if(!r.ok)alert(j.error||'لا يمكن الآن (عملية أخرى تعمل؟)');poll();}
+$('init').onclick=()=>act('/api/init');
+$('build').onclick=()=>{if(confirm('سيبدأ بناء Setup.exe وقد يستغرق عدة دقائق. متابعة؟'))act('/api/build');};
+$('open').onclick=()=>act('/api/open-output');
+$('bk').onclick=async()=>{const r=await post('/api/backup-key');const j=await r.json();if(!r.ok){alert(j.error);return;}download(j.file,j.text);alert('احفظ الملف المنزَّل في مكان آمن بعيدًا عن المحل (فلاشة أو مدير كلمات مرور). لا تعطه لأحد.');};
+let timer=null;
+async function poll(){const j=await (await fetch('/api/job')).json();if(j.name===''){return;}
+$('jobbox').style.display='block';$('jobname').textContent=j.name;$('joblog').value=j.log;$('joblog').scrollTop=1e9;
+$('jobst').textContent=j.running?'⏳ جارٍ...':(j.code===0?'✔ انتهى بنجاح':'✘ فشل (انظر السجل)');
+if(j.running){clearTimeout(timer);timer=setTimeout(poll,1500);}else{load();}}
+poll();
 load();
 </script></body></html>`;

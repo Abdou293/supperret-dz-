@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -24,6 +25,21 @@ export function startDashboard(root: string, port: number): void {
     res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
     res.end(JSON.stringify(body));
   };
+
+  const repoRoot = join(root, '..', '..');
+  let job: { name: string; log: string; running: boolean; code: number | null; proc: ChildProcess | null } = { name: '', log: '', running: false, code: null, proc: null };
+  const run = (name: string, cmd: string, args: string[], cwd: string, shell: boolean): boolean => {
+    if (job.running) return false;
+    job = { name, log: '', running: true, code: null, proc: null };
+    const p = spawn(cmd, args, { cwd, shell, windowsHide: true });
+    job.proc = p;
+    const add = (c: Buffer): void => { job.log = (job.log + c.toString('utf8')).slice(-20000); };
+    p.stdout.on('data', add); p.stderr.on('data', add);
+    p.on('error', (e) => { job.log += `\nERROR: ${e.message}`; job.running = false; job.code = 1; });
+    p.on('close', (c) => { job.running = false; job.code = c ?? 1; });
+    return true;
+  };
+  const installerDir = join(repoRoot, 'apps', 'desktop', 'release');
 
   const server = createServer((req, res) => {
     const host = req.headers.host ?? '';
@@ -66,6 +82,30 @@ export function startDashboard(root: string, port: number): void {
           send(res, 400, { error: error instanceof IssueError ? error.message : 'طلب غير صالح' });
         }
       });
+      return;
+    }
+    if (req.method === 'GET' && url === '/api/job') { send(res, 200, { name: job.name, running: job.running, code: job.code, log: job.log }); return; }
+    if (req.method === 'POST' && (url === '/api/init' || url === '/api/build' || url === '/api/open-output' || url === '/api/backup-key')) {
+      if (req.headers['x-dash-token'] !== token) { send(res, 403, { error: 'bad token' }); return; }
+      if (url === '/api/backup-key') {
+        if (!existsSync(privateFile)) { send(res, 400, { error: 'لا يوجد مفتاح' }); return; }
+        send(res, 200, { text: readFileSync(privateFile, 'utf8'), file: 'grocerypos-PRIVATE-KEY-backup.pem' });
+        return;
+      }
+      if (url === '/api/init') {
+        if (existsSync(privateFile)) { send(res, 400, { error: 'المفتاح موجود مسبقًا. لن أستبدله حتى لا تتعطل التراخيص الصادرة.' }); return; }
+        send(res, run('إنشاء مفتاح التوقيع', process.execPath, [process.argv[1] ?? '', 'init'], root, false) ? 200 : 409, { ok: true });
+        return;
+      }
+      if (url === '/api/build') {
+        if (!existsSync(publicFile)) { send(res, 400, { error: 'أنشئ مفتاح التوقيع أولًا، وإلا لن يقبل التطبيق أي ترخيص.' }); return; }
+        send(res, run('بناء Setup.exe', 'npm', ['run', 'build:win'], repoRoot, true) ? 200 : 409, { ok: true });
+        return;
+      }
+      const dir = existsSync(installerDir) ? installerDir : outDir;
+      mkdirSync(dir, { recursive: true });
+      spawn(process.platform === 'win32' ? 'explorer' : 'xdg-open', [dir], { detached: true, stdio: 'ignore' }).on('error', () => undefined).unref();
+      send(res, 200, { ok: true, dir });
       return;
     }
     if (req.method === 'POST' && url === '/api/verify') {
