@@ -9,6 +9,9 @@ import { readSettings } from './settings.service.js';
 import { closeShift, openShift } from './shifts.service.js';
 import { completeFirstRun } from './store.service.js';
 import { createUser } from './users.service.js';
+import { createCustomer, setCreditLimit } from './customers.service.js';
+import { saveSupplier } from './suppliers.service.js';
+import { createPurchase } from './purchases.service.js';
 import { getMeta, setMeta } from './meta.service.js';
 
 /**
@@ -107,4 +110,29 @@ export function populateDemo(ctx: AppContext, options: { products?: number; days
       closeShift(dayCtx, { shiftId: shift.id, countedCashCentimes: expected }, session);
     }
   }
+
+  populateDemoPartners(ctx, session, products, step);
+}
+
+/** Suppliers, credit customers, purchase invoices with expiry batches and a few credit sales, so every screen shows data. */
+function populateDemoPartners(ctx: AppContext, session: AuthSession, products: { id: string; unit: string; price: number }[], step: number): void {
+  const suppliers = ['مؤسسة الأمل للتوزيع', 'شركة الحليب الجزائري', 'مطحنة الهضاب'].map((name, i) => saveSupplier(ctx, { name, phone: `055000010${i}`, addressLine: 'باتنة' }, session));
+  const day = new Date(ctx.now());
+  const addDays = (n: number): string => new Date(day.getFullYear(), day.getMonth(), day.getDate() + n).toISOString().slice(0, 10);
+  suppliers.forEach((sup, i) => {
+    const picks = products.slice(i * 6, i * 6 + 5);
+    if (picks.length === 0) return;
+    const lines = picks.map((p, k) => ({ productId: p.id, qtyThousandths: (10 + k * 5) * 1000, unitCostCentimes: Math.max(1000, Math.round(p.price * 0.78)), batchCode: `F${i}${k}`, expiryDate: addDays(20 + k * 25) }));
+    const total = lines.reduce((a, l) => a + lineAmount(l.unitCostCentimes, l.qtyThousandths), 0);
+    createPurchase(ctx, { supplierId: sup.id, invoiceNo: `FA-2026-0${i + 1}${i + 4}`, lines, paidCentimes: i === 0 ? total : Math.round(total / 2 / 100) * 100, paidFromDrawer: false }, session);
+  });
+  const customers = ['عمي رابح', 'سعاد بن يوسف', 'مطعم الواحة', 'الحاج مبروك'].map((name, i) => createCustomer(ctx, { name, phone: `066100020${i}` }, session));
+  customers.forEach((c) => setCreditLimit(ctx, c.id, 5_000_000, session));
+  customers.slice(0, 3).forEach((c, i) => {
+    const p = products[40 + i];
+    if (p === undefined) return;
+    const qty = p.unit === 'kg' ? 2000 : 3000;
+    const due = roundCash(lineAmount(p.price, qty), step).rounded;
+    finalizeSale(ctx, { clientRequestId: uuidv7(), customerId: c.id, lines: [{ productId: p.id, qtyThousandths: qty, barcodeUsed: null }], payments: [{ method: 'credit', amountCentimes: due }] }, session);
+  });
 }

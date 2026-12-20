@@ -1,4 +1,4 @@
-import { createServer } from 'node:http';
+import { createServer, type ServerResponse } from 'node:http';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -21,7 +21,7 @@ export function startDashboard(root: string, port: number): void {
   const token = randomBytes(24).toString('hex');
   const load = (): Entry[] => (existsSync(registerFile) ? (JSON.parse(readFileSync(registerFile, 'utf8')) as Entry[]) : []);
   const save = (list: Entry[]): void => { mkdirSync(outDir, { recursive: true }); writeFileSync(registerFile, JSON.stringify(list, null, 2)); };
-  const send = (res: import('node:http').ServerResponse, code: number, body: unknown): void => {
+  const send = (res: ServerResponse, code: number, body: unknown): void => {
     res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
     res.end(JSON.stringify(body));
   };

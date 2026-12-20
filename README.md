@@ -1,4 +1,29 @@
-# GroceryPOS — نظام تسيير محلات المواد الغذائية
+# GroceryPOS DZ — نظام تسيير محلات المواد الغذائية
+
+**Offline-first POS & store management system for grocery shops in Algeria — Electron desktop app, Supabase cloud sync, owner phone app. Arabic RTL + French.**
+
+![Electron](https://img.shields.io/badge/Electron-38-47848F?logo=electron&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-better--sqlite3-003B57?logo=sqlite&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20RLS-3FCF8E?logo=supabase&logoColor=white)
+![PWA](https://img.shields.io/badge/Owner%20app-PWA-5A0FC8?logo=pwa&logoColor=white)
+![Vitest](https://img.shields.io/badge/tests-500%2B%20checks-6E9F18?logo=vitest&logoColor=white)
+![RTL](https://img.shields.io/badge/UI-Arabic%20RTL%20%2B%20French-14532d)
+
+## Screenshots
+
+All screenshots use **demo data only** (the app's built-in isolated demo shop). Regenerate them with `npm run screenshots`.
+
+| Till (barcode, discounts, F-keys) | Dashboard |
+|---|---|
+| ![Till](docs/screenshots/01-till.png) | ![Dashboard](docs/screenshots/03-dashboard.png) |
+
+| Owner phone app (PWA) | More |
+|---|---|
+| <img src="docs/screenshots/06-owner-app.png" width="260" alt="Owner app"> | [Stock alerts](docs/screenshots/02-stock.png) · [Reports](docs/screenshots/04-reports.png) · [Purchase invoices](docs/screenshots/05-purchase-invoice.png) · [80 mm receipt](docs/screenshots/07-receipt.png) · [Vendor admin panel](docs/screenshots/08-admin.png) |
+
+> The owner app and admin panel screenshots are rendered against a **mocked** API with illustrative data, not a live cloud.
 
 A grocery-store management system for Algeria, in three parts:
 
@@ -36,6 +61,7 @@ npm run test         # all test suites
 npm run seed         # fill the shop with ~500 demo products (close the app first)
 npm run build        # build the desktop bundles
 npm run build:win    # build Setup.exe (Windows, x64, NSIS)
+npm run screenshots  # regenerate docs/screenshots from the demo shop
 ```
 
 The desktop tests run on **Electron's** Node, not the system Node, because
@@ -79,7 +105,7 @@ by `apps/desktop/scripts/run-vitest.mjs`.
   hardening (every permission request refused), and measured performance and
   power-cut tests.
 
-**Phase 2/3 (built and tested locally; NOT yet run against a real Supabase project):**
+**Phase 2/3 (built and tested locally; the database schema is applied to a real Supabase project, but the Edge Functions are not deployed and sync has not yet been run end to end against it):**
 vendor admin panel (`apps/admin`, password + authenticator code), cloud schema with RLS
 (`supabase/migrations`), enrolment codes and revocable store tokens, Edge Functions,
 desktop sync (push, other tills' changes, joining an extra till, per-till receipt numbers),
@@ -96,6 +122,22 @@ that drives the real built application end to end.
 **Start here:** `docs/FINAL_GUIDE_AR.md` (build Setup.exe, licences, cloud setup, onboarding, checklist).
 
 See `docs/architecture.md` for the milestone table.
+
+## How I built it
+
+I designed the architecture, wrote the requirements and split the work into milestones.
+I set the rules the code must follow: money is integer centimes and quantities are integer
+thousandths (never floats); every cloud table is isolated per owner with Row Level Security;
+the service-role key and the licence private key never ship inside any app. I reviewed and
+validated every milestone against automated tests (500+ checks, including SQL tests that
+prove one owner cannot read another's data) and against a Playwright run of the real built
+app. The code itself was written with an AI coding assistant under my direction.
+
+**Honest status:** the offline desktop product is feature-complete and tested. Real-hardware
+testing (thermal printer, barcode scanner) on Windows is still to be done. The cloud part
+(sync, owner app, admin panel) is built and tested locally; its database schema is applied to
+a real Supabase project, but the Edge Functions are not deployed yet, so the end-to-end cloud
+flow has not been exercised against production.
 
 ## Documentation
 

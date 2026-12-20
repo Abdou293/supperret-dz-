@@ -27,7 +27,8 @@
     "test:watch": "npm run test:watch -w @grocerypos/desktop",
     "seed": "npm run seed -w @grocerypos/desktop",
     "usb": "npm run build:win && node scripts/make-usb.mjs",
-    "license:gen": "node tools/license-generator/scripts/run.mjs"
+    "license:gen": "node tools/license-generator/scripts/run.mjs",
+    "screenshots": "node tools/screenshots/run.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
@@ -36,5 +37,13 @@
     "globals": "^16.5.0",
     "typescript": "5.9.3",
     "typescript-eslint": "^8.46.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Abdou293/grocery-pos-dz.git"
+  },
+  "homepage": "https://github.com/Abdou293/grocery-pos-dz#readme",
+  "bugs": {
+    "url": "https://github.com/Abdou293/grocery-pos-dz/issues"
   }
 }

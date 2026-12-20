@@ -11,10 +11,10 @@ node --version
 المتوقع: `v22.x.x`
 2. ثبّت **Git** من git-scm.com، ثم:
 ```powershell
-git clone https://github.com/abdou293/supperret-dz-.git
+git clone https://github.com/Abdou293/grocery-pos-dz.git
 ```
 ```powershell
-cd supperret-dz-
+cd grocery-pos-dz
 ```
 ```powershell
 npm install

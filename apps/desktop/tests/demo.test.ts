@@ -38,6 +38,10 @@ describe('demo mode', () => {
     expect(days.size).toBeGreaterThanOrEqual(10);
     const rep = salesReport(app.ctx, { from: '2020-01-01', to: '2030-01-01' }, { canSeeProfit: true });
     expect(rep.totals.netCentimes).toBeGreaterThan(0);
+    const n = (sql: string): number => (app?.db.prepare(sql).get() as { c: number }).c;
+    expect(n('SELECT COUNT(*) c FROM suppliers')).toBe(3);
+    expect(n('SELECT COUNT(*) c FROM purchases')).toBe(3);
+    expect(n('SELECT COUNT(*) c FROM customers WHERE balance_centimes > 0')).toBeGreaterThanOrEqual(3);
     expect(checkIntegrity(app.db).ok).toBe(true);
   });
 
