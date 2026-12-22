@@ -125,11 +125,13 @@ export function ProductEditor({
 
   const isNew = productId === null;
   const [loaded, setLoaded] = useState<ProductDetail | null>(null);
-  const [form, setForm] = useState<FormState>(EMPTY);
+  const [form, setForm] = useState<FormState>(isNew ? { ...EMPTY, barcodes: [{ barcode: '', pack: '1' }] } : EMPTY);
   const [errors, setErrors] = useState<Errors>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(isNew);
+  // New products start in a short form (name, price, cost, barcode, opening stock); editing shows everything.
+  const [adv, setAdv] = useState(!isNew);
 
   useEffect(() => {
     if (productId === null) return;
@@ -329,15 +331,19 @@ export function ProductEditor({
             <Field label={t('products.nameAr')} error={errors.nameAr} required id="p-name-ar">
               <TextInput id="p-name-ar" value={form.nameAr} onChange={(v) => set('nameAr', v)} autoFocus maxLength={120} invalid={errors.nameAr !== undefined} />
             </Field>
-            <Field label={t('products.nameFr')} id="p-name-fr">
-              <TextInput id="p-name-fr" value={form.nameFr} onChange={(v) => set('nameFr', v)} maxLength={120} />
-            </Field>
+            {adv && (
+              <Field label={t('products.nameFr')} id="p-name-fr">
+                <TextInput id="p-name-fr" value={form.nameFr} onChange={(v) => set('nameFr', v)} maxLength={120} />
+              </Field>
+            )}
             <Field label={t('products.category')} id="p-cat">
               <Select id="p-cat" value={form.categoryId} options={categoryOptions} onChange={(v) => set('categoryId', v)} />
             </Field>
-            <Field label={t('products.sku')} id="p-sku">
-              <TextInput id="p-sku" value={form.sku} onChange={(v) => set('sku', v)} maxLength={40} />
-            </Field>
+            {adv && (
+              <Field label={t('products.sku')} id="p-sku">
+                <TextInput id="p-sku" value={form.sku} onChange={(v) => set('sku', v)} maxLength={40} />
+              </Field>
+            )}
           </div>
 
           <h4 className="section-title">{t('products.colPrice')}</h4>
@@ -345,17 +351,21 @@ export function ProductEditor({
             <Field label={t('products.price')} error={errors.price} required id="p-price" hint={priceLocked ? t('products.priceNeedsRight') : undefined}>
               <TextInput id="p-price" value={form.price} onChange={(v) => set('price', v)} inputMode="decimal" disabled={priceLocked} invalid={errors.price !== undefined} />
             </Field>
-            <Field label={t('products.wholesale')} error={errors.wholesale} id="p-wholesale">
-              <TextInput id="p-wholesale" value={form.wholesale} onChange={(v) => set('wholesale', v)} inputMode="decimal" disabled={priceLocked} />
-            </Field>
+            {adv && (
+              <Field label={t('products.wholesale')} error={errors.wholesale} id="p-wholesale">
+                <TextInput id="p-wholesale" value={form.wholesale} onChange={(v) => set('wholesale', v)} inputMode="decimal" disabled={priceLocked} />
+              </Field>
+            )}
             {(canViewCost || isNew) && (
               <Field label={t('products.cost')} error={errors.cost} id="p-cost">
                 <TextInput id="p-cost" value={form.cost} onChange={(v) => set('cost', v)} inputMode="decimal" disabled={priceLocked} />
               </Field>
             )}
-            <Field label={t('products.tax')} error={errors.tax} id="p-tax">
-              <TextInput id="p-tax" value={form.tax} onChange={(v) => set('tax', v)} inputMode="decimal" />
-            </Field>
+            {adv && (
+              <Field label={t('products.tax')} error={errors.tax} id="p-tax">
+                <TextInput id="p-tax" value={form.tax} onChange={(v) => set('tax', v)} inputMode="decimal" />
+              </Field>
+            )}
           </div>
 
           <h4 className="section-title">{t('products.unit')}</h4>
@@ -363,14 +373,18 @@ export function ProductEditor({
             <Field label={t('products.unit')} id="p-unit" hint={unitLocked ? t('products.unitLocked') : undefined}>
               <Select id="p-unit" value={form.unit} options={unitOptions} onChange={(v) => set('unit', v)} disabled={unitLocked} />
             </Field>
-            <Field label={t('products.unitsPerPack')} error={errors.unitsPerPack} hint={t('products.unitsPerPackHint')} id="p-pack">
-              <TextInput id="p-pack" value={form.unitsPerPack} onChange={(v) => set('unitsPerPack', v)} inputMode="numeric" />
-            </Field>
-            <Field label={t('products.minStock')} error={errors.minStock} id="p-min">
-              <TextInput id="p-min" value={form.minStock} onChange={(v) => set('minStock', v)} inputMode="decimal" />
-            </Field>
+            {adv && (
+              <>
+                <Field label={t('products.unitsPerPack')} error={errors.unitsPerPack} hint={t('products.unitsPerPackHint')} id="p-pack">
+                  <TextInput id="p-pack" value={form.unitsPerPack} onChange={(v) => set('unitsPerPack', v)} inputMode="numeric" />
+                </Field>
+                <Field label={t('products.minStock')} error={errors.minStock} id="p-min">
+                  <TextInput id="p-min" value={form.minStock} onChange={(v) => set('minStock', v)} inputMode="decimal" />
+                </Field>
+              </>
+            )}
           </div>
-          <div className="row wrap">
+          {adv && <div className="row wrap">
             <label className="row">
               <input type="checkbox" checked={form.trackStock} onChange={(e) => set('trackStock', e.target.checked)} />
               {t('products.trackStock')}
@@ -379,7 +393,7 @@ export function ProductEditor({
               <input type="checkbox" checked={form.quickPick} onChange={(e) => set('quickPick', e.target.checked)} />
               {t('products.quickPick')}
             </label>
-          </div>
+          </div>}
 
           <h4 className="section-title">{t('products.barcodes')}</h4>
           {form.barcodes.map((row, i) => (
@@ -392,16 +406,18 @@ export function ProductEditor({
                 onChange={(e) => updateBarcode(i, { barcode: e.target.value })}
                 aria-label={t('products.barcodes')}
               />
-              <input
-                className="input"
-                dir="ltr"
-                value={row.pack}
-                title={t('products.barcodePackHint')}
-                aria-label={t('products.barcodePack')}
-                inputMode="decimal"
-                onChange={(e) => updateBarcode(i, { pack: e.target.value })}
-              />
-              <span className="xs muted nowrap">{i === 0 ? t('products.primary') : ''}</span>
+              {adv && (
+                <input
+                  className="input"
+                  dir="ltr"
+                  value={row.pack}
+                  title={t('products.barcodePackHint')}
+                  aria-label={t('products.barcodePack')}
+                  inputMode="decimal"
+                  onChange={(e) => updateBarcode(i, { pack: e.target.value })}
+                />
+              )}
+              <span className="xs muted nowrap">{adv && i === 0 ? t('products.primary') : ''}</span>
               <Button size="sm" variant="ghost" onClick={() => setForm((f) => ({ ...f, barcodes: f.barcodes.filter((_, j) => j !== i) }))} title={t('products.removeBarcode')}>
                 ✕
               </Button>
@@ -413,13 +429,15 @@ export function ProductEditor({
             </span>
           )}
           <div className="row wrap">
-            <Button size="sm" onClick={() => setForm((f) => ({ ...f, barcodes: [...f.barcodes, { barcode: '', pack: '1' }] }))}>
-              + {t('products.addBarcode')}
-            </Button>
+            {adv && (
+              <Button size="sm" onClick={() => setForm((f) => ({ ...f, barcodes: [...f.barcodes, { barcode: '', pack: '1' }] }))}>
+                + {t('products.addBarcode')}
+              </Button>
+            )}
             <Button size="sm" variant="ghost" onClick={addGenerated}>
               {t('products.generateBarcode')}
             </Button>
-            <span className="xs muted">{t('products.barcodePackHint')}</span>
+            {adv && <span className="xs muted">{t('products.barcodePackHint')}</span>}
           </div>
 
           {isNew && canReceive && form.trackStock && (
@@ -429,19 +447,32 @@ export function ProductEditor({
                 <Field label={t('products.openingQty')} error={errors.openingQty} id="p-open">
                   <TextInput id="p-open" value={form.openingQty} onChange={(v) => set('openingQty', v)} inputMode={fractional ? 'decimal' : 'numeric'} />
                 </Field>
-                <Field label={t('products.openingExpiry')} error={errors.openingExpiry} hint="31/12/2026" id="p-open-exp">
-                  <TextInput id="p-open-exp" value={form.openingExpiry} onChange={(v) => set('openingExpiry', v)} />
-                </Field>
-                <Field label={t('products.openingBatch')} id="p-open-batch">
-                  <TextInput id="p-open-batch" value={form.openingBatch} onChange={(v) => set('openingBatch', v)} maxLength={40} />
-                </Field>
+                {adv && (
+                  <>
+                    <Field label={t('products.openingExpiry')} error={errors.openingExpiry} hint="31/12/2026" id="p-open-exp">
+                      <TextInput id="p-open-exp" value={form.openingExpiry} onChange={(v) => set('openingExpiry', v)} />
+                    </Field>
+                    <Field label={t('products.openingBatch')} id="p-open-batch">
+                      <TextInput id="p-open-batch" value={form.openingBatch} onChange={(v) => set('openingBatch', v)} maxLength={40} />
+                    </Field>
+                  </>
+                )}
               </div>
             </>
           )}
 
-          <Field label={t('products.note')} id="p-note">
-            <TextInput id="p-note" value={form.note} onChange={(v) => set('note', v)} maxLength={200} />
-          </Field>
+          {adv && (
+            <Field label={t('products.note')} id="p-note">
+              <TextInput id="p-note" value={form.note} onChange={(v) => set('note', v)} maxLength={200} />
+            </Field>
+          )}
+          {isNew && (
+            <div>
+              <Button variant="ghost" size="sm" onClick={() => setAdv((a) => !a)}>
+                {adv ? t('products.fewerOptions') : t('products.moreOptions')} {adv ? '▴' : '▾'}
+              </Button>
+            </div>
+          )}
         </div>
       )}
     </Modal>

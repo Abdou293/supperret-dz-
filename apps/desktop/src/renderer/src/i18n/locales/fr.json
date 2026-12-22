@@ -438,6 +438,8 @@
     "primary": "Principal",
     "generateBarcode": "Générer un code interne",
     "removeBarcode": "Supprimer le code-barres",
+    "moreOptions": "Plus d’options",
+    "fewerOptions": "Moins d’options",
     "openingTitle": "Stock de départ",
     "openingQty": "Quantité actuellement en magasin",
     "openingExpiry": "Date de péremption",

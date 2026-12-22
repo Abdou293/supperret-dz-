@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import type { ChangeEvent, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -368,7 +369,11 @@ export function ConfirmModal({
   );
 }
 
-/** A "More ▾" menu for the less common actions of a table row. Closes on outside click and Escape. */
+/**
+ * A "More ▾" menu for the less common actions of a table row. The panel is rendered in a
+ * portal with fixed positioning, so it is never clipped by or overlapped with the scrolling
+ * table; it opens upwards when there is no room below. Closes on outside click, scroll, resize and Escape.
+ */
 export function ActionMenu({
   label,
   items,
@@ -376,50 +381,73 @@ export function ActionMenu({
   label: string;
   items: { label: string; onSelect: () => void; danger?: boolean }[];
 }): ReactNode {
-  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ top?: number; bottom?: number; inline: number } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const open = pos !== null;
 
   useEffect(() => {
     if (!open) return;
+    const close = (): void => setPos(null);
     const onDown = (e: MouseEvent): void => {
-      if (ref.current !== null && !ref.current.contains(e.target as Node)) setOpen(false);
+      const n = e.target as Node;
+      if (ref.current?.contains(n) !== true && panelRef.current?.contains(n) !== true) close();
     };
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape') close();
     };
     document.addEventListener('mousedown', onDown);
     document.addEventListener('keydown', onKey);
+    window.addEventListener('resize', close);
+    // Listen for scrolling only after the opening click has settled (the browser may still be scrolling the row into view).
+    const timer = window.setTimeout(() => window.addEventListener('scroll', close, true), 250);
     return () => {
+      window.clearTimeout(timer);
       document.removeEventListener('mousedown', onDown);
       document.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', close);
+      window.removeEventListener('scroll', close, true);
     };
   }, [open]);
+
+  const toggle = (): void => {
+    if (open) { setPos(null); return; }
+    const r = ref.current?.getBoundingClientRect();
+    if (r === undefined) return;
+    const rtl = document.documentElement.getAttribute('dir') === 'rtl';
+    const inline = rtl ? r.left : window.innerWidth - r.right;
+    const estimated = items.length * 40 + 16;
+    const below = window.innerHeight - r.bottom;
+    setPos(below >= estimated + 8 || r.top < estimated ? { top: r.bottom + 4, inline } : { bottom: window.innerHeight - r.top + 4, inline });
+  };
 
   if (items.length === 0) return null;
   return (
     <div className="menu" ref={ref}>
-      <Button size="sm" variant="ghost" onClick={() => setOpen((o) => !o)}>
+      <Button size="sm" variant="ghost" onClick={toggle}>
         {label} ▾
       </Button>
-      {open && (
-        <div className="menu-panel" role="menu">
-          {items.map((item) => (
-            <button
-              key={item.label}
-              type="button"
-              role="menuitem"
-              className="menu-item"
-              data-danger={item.danger === true}
-              onClick={() => {
-                setOpen(false);
-                item.onSelect();
-              }}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-      )}
+      {pos !== null &&
+        createPortal(
+          <div className="menu-panel" role="menu" ref={panelRef} style={{ position: 'fixed', top: pos.top, bottom: pos.bottom, insetInlineEnd: pos.inline, insetBlockStart: pos.top ?? 'auto', zIndex: 1000 }}>
+            {items.map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                role="menuitem"
+                className="menu-item"
+                data-danger={item.danger === true}
+                onClick={() => {
+                  setPos(null);
+                  item.onSelect();
+                }}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

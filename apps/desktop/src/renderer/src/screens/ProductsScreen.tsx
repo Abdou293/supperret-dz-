@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Category, ProductFilter, ProductListItem, ProductPage, ProductSort } from '@grocerypos/shared';
 import { tryCall } from '../lib/api.js';
-import { displayName, otherName } from '../lib/catalog.js';
+import { displayName } from '../lib/catalog.js';
 import { formatInteger, formatMoney, formatQty } from '../lib/format.js';
 import { useAppStore, useFormatContext, usePermission } from '../store/app.store.js';
 import { ActionMenu, Badge, Banner, Button, ConfirmModal, Select, Spinner } from '../components/ui.jsx';
@@ -262,7 +262,6 @@ export function ProductsScreen(): ReactNode {
             </thead>
             <tbody>
               {items.map((p) => {
-                const second = otherName(p, language);
                 const low = p.trackStock && p.stockThousandths <= p.minStockThousandths;
                 return (
                   <tr key={p.id} style={p.active ? undefined : { opacity: 0.6 }}>
@@ -274,7 +273,6 @@ export function ProductsScreen(): ReactNode {
                           <Badge tone="danger">{t('products.inactive')}</Badge>
                         </>
                       )}
-                      {second !== null && <div className="small muted">{second}</div>}
                     </td>
                     <td className="mono small" dir="ltr">
                       {p.primaryBarcode ?? '—'}

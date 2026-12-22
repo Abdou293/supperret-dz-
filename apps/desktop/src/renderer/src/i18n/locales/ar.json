@@ -438,6 +438,8 @@
     "primary": "الرئيسي",
     "generateBarcode": "توليد باركود داخلي",
     "removeBarcode": "حذف الباركود",
+    "moreOptions": "خيارات إضافية",
+    "fewerOptions": "إخفاء الخيارات الإضافية",
     "openingTitle": "رصيد البداية",
     "openingQty": "الكمية الحالية في المحل",
     "openingExpiry": "تاريخ الانتهاء",

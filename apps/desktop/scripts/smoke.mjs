@@ -133,11 +133,12 @@ try {
   await win.getByRole('button', { name: 'منتج جديد' }).first().click();
   await win.waitForSelector('#p-name-ar');
   await win.fill('#p-name-ar', 'حليب كامل الدسم 1 لتر');
+  if ((await win.locator('#p-name-fr').count()) !== 0) fail('new-product form should start in the short mode');
+  await win.getByRole('button', { name: 'خيارات إضافية' }).click();
   await win.fill('#p-name-fr', 'Lait entier 1L');
   await win.fill('#p-price', '140');
   await win.fill('#p-cost', '110');
-  await win.getByRole('button', { name: 'إضافة باركود' }).click();
-  await win.locator('.barcode-row input').first().fill('6130000000012');
+  await win.locator('.barcode-row input').first().fill('6130000000012'); // a barcode row is ready in the short form
   await win.fill('#p-open', '24');
   await win.fill('#p-open-exp', '31/12/2030');
   await win.screenshot({ path: join(shots, '11-product-editor.png') });
@@ -151,7 +152,6 @@ try {
   await win.getByRole('button', { name: 'منتج جديد' }).first().click();
   await win.fill('#p-name-ar', 'منتج مكرر');
   await win.fill('#p-price', '10');
-  await win.getByRole('button', { name: 'إضافة باركود' }).click();
   await win.locator('.barcode-row input').first().fill('6130000000012');
   await win.locator('.modal').getByRole('button', { name: 'حفظ' }).click();
   await win.waitForSelector('.modal .banner-danger', { timeout: 10000 });
