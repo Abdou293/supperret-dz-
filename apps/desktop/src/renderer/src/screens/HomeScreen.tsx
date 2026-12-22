@@ -5,14 +5,16 @@ import type { DashboardData, StockAlertSummary } from '@grocerypos/shared';
 import { tryCall } from '../lib/api.js';
 import { useAppStore, useFormatContext } from '../store/app.store.js';
 import { formatDate, formatInteger, formatMoney } from '../lib/format.js';
+import type { Route } from '../store/app.store.js';
 import { Badge, Banner, Button, Card } from '../components/ui.jsx';
 
 /**
- * The home dashboard.
- *
- * P1-M1 shows the shell with real figures wired to zero: the sales, profit and
- * cash numbers arrive with the till (P1-M3) and the reports (P1-M6). Shipping
- * the layout now means every later milestone only fills in a query.
+ * The home screen answers four questions in this order, top to bottom:
+ *   1. What do I do now?            -> one big "Start selling" button
+ *   2. How is today going?          -> sales, tickets, profit, cash
+ *   3. What needs my attention?     -> only things that are actually wrong or due (stock, debts, backup, trial)
+ *   4. How are the last days?       -> a 7-day chart and today's best sellers
+ * Everything is permission-aware: a cashier never sees profit, debts or backups.
  */
 export function HomeScreen(): ReactNode {
   const { t } = useTranslation();
@@ -21,9 +23,11 @@ export function HomeScreen(): ReactNode {
   const license = useAppStore((s) => s.license);
   const store = useAppStore((s) => s.store);
   const navigate = useAppStore((s) => s.navigate);
-  const canSeeStock = session?.permissions.includes('stock.view') === true;
+  const can = (perm: string): boolean => session?.permissions.includes(perm as never) === true;
+  const canSeeStock = can('stock.view');
   const [alerts, setAlerts] = useState<StockAlertSummary | null>(null);
   const [dash, setDash] = useState<DashboardData | null>(null);
+  const [now] = useState(() => Date.now());
 
   useEffect(() => {
     let cancelled = false;
@@ -49,6 +53,27 @@ export function HomeScreen(): ReactNode {
   }, [canSeeStock]);
 
   const alertTotal = alerts === null ? 0 : Object.values(alerts.counts).reduce((a, b) => a + b, 0);
+  const backupDays = dash?.lastBackupAt == null ? null : Math.floor((now - Date.parse(dash.lastBackupAt)) / 86_400_000);
+
+  // "Needs your attention": only real problems. Each item has the button that fixes it.
+  const attention: { key: string; tone: 'danger' | 'warn'; text: string; go: Route; label: string }[] = [];
+  if (canSeeStock && alertTotal > 0 && alerts !== null) {
+    const urgent = alerts.counts.expired + alerts.counts.out + alerts.counts.negative;
+    attention.push({ key: 'stock', tone: urgent > 0 ? 'danger' : 'warn', text: t('home.attn.stock', { count: alertTotal }), go: 'stock', label: t('nav.stock') });
+  }
+  if (dash !== null && dash.customersOweCentimes > 0 && can('customer.view')) {
+    attention.push({ key: 'cust', tone: 'warn', text: t('home.attn.customersOwe', { amount: formatMoney(dash.customersOweCentimes, fmt) }), go: 'customers', label: t('nav.customers') });
+  }
+  if (dash !== null && dash.weOweCentimes > 0 && can('supplier.view')) {
+    attention.push({ key: 'supp', tone: 'warn', text: t('home.attn.weOwe', { amount: formatMoney(dash.weOweCentimes, fmt) }), go: 'suppliers', label: t('nav.suppliers') });
+  }
+  if (dash !== null && can('backup.create')) {
+    if (dash.lastBackupAt === null) attention.push({ key: 'bk', tone: 'danger', text: t('home.noBackupYet'), go: 'settings', label: t('nav.settings') });
+    else if (backupDays !== null && backupDays >= 3) attention.push({ key: 'bk', tone: 'warn', text: t('home.attn.oldBackup', { days: backupDays }), go: 'settings', label: t('nav.settings') });
+  }
+  if (license.state === 'trial' && license.trialDaysLeft !== null && license.trialDaysLeft <= 7) {
+    attention.push({ key: 'trial', tone: 'warn', text: t('home.attn.trial', { days: license.trialDaysLeft }), go: 'settings', label: t('nav.settings') });
+  }
 
   return (
     <div className="stack">
@@ -58,46 +83,63 @@ export function HomeScreen(): ReactNode {
           <p className="muted">{store?.name}</p>
         </div>
         <div className="row">
-          {license.state === 'trial' && license.trialDaysLeft !== null && (
-            <Badge tone="warn">{t('license.trialDaysLeft', { count: license.trialDaysLeft })}</Badge>
-          )}
+          {license.state === 'trial' && license.trialDaysLeft !== null && <Badge tone="warn">{t('license.trialDaysLeft', { count: license.trialDaysLeft })}</Badge>}
           {license.state === 'licensed' && <Badge tone="ok">{t('license.licensed')}</Badge>}
         </div>
       </div>
 
       {license.readOnly && <Banner tone="danger">{t('license.readOnlyBanner')}</Banner>}
 
-      {dash !== null && (
-      <div className="stat-grid">
-        <Card tight>
-          <div className="stat-label">{t('home.todaySales')}</div>
-          <div className="stat-value" data-testid="dash-sales">{formatMoney(dash?.today.salesCentimes ?? 0, fmt)}</div>
-        </Card>
-        <Card tight>
-          <div className="stat-label">{t('home.invoices')}</div>
-          <div className="stat-value">{formatInteger(dash?.today.invoices ?? 0, fmt)}</div>
-        </Card>
-        {dash?.today.profitCentimes != null && (
-          <Card tight>
-            <div className="stat-label">{t('home.profit')}</div>
-            <div className="stat-value">{formatMoney(dash.today.profitCentimes, fmt)}</div>
-          </Card>
+      {/* 1 + 2: what to do now, and how today is going */}
+      <div className="home-hero">
+        {can('pos.sell') && (
+          <div className="home-sell">
+            <Button variant="primary" size="lg" onClick={() => navigate('pos')}>
+              🧾 {t('home.startSelling')}
+            </Button>
+          </div>
         )}
-        <Card tight>
-          <div className="stat-label">{t('home.cash')}</div>
-          <div className="stat-value">{dash?.drawerCentimes == null ? '—' : formatMoney(dash.drawerCentimes, fmt)}</div>
-        </Card>
-        <Card tight>
-          <div className="stat-label">{t('home.customersOwe')}</div>
-          <div className="stat-value">{formatMoney(dash?.customersOweCentimes ?? 0, fmt)}</div>
-        </Card>
-        <Card tight>
-          <div className="stat-label">{t('home.weOwe')}</div>
-          <div className="stat-value">{formatMoney(dash?.weOweCentimes ?? 0, fmt)}</div>
-        </Card>
+        <div className="stat-grid home-today">
+          <Card tight>
+            <div className="stat-label">{t('home.todaySales')}</div>
+            <div className="stat-value" data-testid="dash-sales">{dash === null ? '…' : formatMoney(dash.today.salesCentimes, fmt)}</div>
+          </Card>
+          <Card tight>
+            <div className="stat-label">{t('home.invoices')}</div>
+            <div className="stat-value">{dash === null ? '…' : formatInteger(dash.today.invoices, fmt)}</div>
+          </Card>
+          {dash?.today.profitCentimes != null && (
+            <Card tight>
+              <div className="stat-label">{t('home.profit')}</div>
+              <div className="stat-value">{formatMoney(dash.today.profitCentimes, fmt)}</div>
+            </Card>
+          )}
+          <Card tight>
+            <div className="stat-label">{t('home.cash')}</div>
+            <div className="stat-value">{dash?.drawerCentimes == null ? '—' : formatMoney(dash.drawerCentimes, fmt)}</div>
+          </Card>
+        </div>
       </div>
-      )}
 
+      {/* 3: what needs attention */}
+      <Card title={t('home.attention')}>
+        {dash === null ? (
+          <p className="muted">…</p>
+        ) : attention.length === 0 ? (
+          <Banner tone="ok">{t('home.allGood')}</Banner>
+        ) : (
+          <ul className="attention-list">
+            {attention.map((a) => (
+              <li key={a.key} className="row-between wrap">
+                <span className="row"><Badge tone={a.tone}>{a.tone === 'danger' ? '!' : '•'}</Badge> {a.text}</span>
+                <Button size="sm" onClick={() => navigate(a.go)}>{a.label}</Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      {/* 4: the trend and the best sellers */}
       {dash !== null && (
         <div className="dash-grid">
           <Card title={t('home.last7Days')}>
@@ -114,71 +156,29 @@ export function HomeScreen(): ReactNode {
               </ol>
             )}
           </Card>
-          {session?.permissions.includes('backup.create') === true && (
-            <Card title={t('home.backup')}>
-              {dash.lastBackupAt === null ? (
-                <Banner tone="warn">{t('home.noBackupYet')}</Banner>
-              ) : (
-                <p>{t('home.lastBackup', { date: formatDate(dash.lastBackupAt, fmt) })}</p>
-              )}
-              <Button size="sm" onClick={() => navigate('settings')}>{t('nav.settings')}</Button>
+          {(dash.stockCostValueCentimes !== null || can('customer.view')) && (
+            <Card title={t('home.money')}>
+              <dl className="money-list">
+                <div className="row-between"><dt>{t('home.customersOwe')}</dt><dd>{formatMoney(dash.customersOweCentimes, fmt)}</dd></div>
+                <div className="row-between"><dt>{t('home.weOwe')}</dt><dd>{formatMoney(dash.weOweCentimes, fmt)}</dd></div>
+                {dash.stockCostValueCentimes !== null && <div className="row-between"><dt>{t('home.stockValue')}</dt><dd>{formatMoney(dash.stockCostValueCentimes, fmt)}</dd></div>}
+              </dl>
+              {dash.lastBackupAt !== null && can('backup.create') && <p className="xs muted">{t('home.lastBackup', { date: formatDate(dash.lastBackupAt, fmt) })}</p>}
             </Card>
           )}
         </div>
       )}
 
-      {canSeeStock && alerts !== null && (
-        <Card
-          title={t('home.stockAlerts')}
-          action={
-            <Button size="sm" onClick={() => navigate('stock')}>
-              {t('nav.stock')}
-            </Button>
-          }
-        >
-          {alertTotal === 0 ? (
-            <Banner tone="ok">{t('home.stockAlertsNone')}</Banner>
-          ) : (
-            <div className="row wrap">
-              {(['expired', 'expiring', 'negative', 'out', 'low'] as const)
-                .filter((k) => alerts.counts[k] > 0)
-                .map((k) => (
-                  <Badge key={k} tone={k === 'expiring' || k === 'low' ? 'warn' : 'danger'}>
-                    {t(`stock.kind.${k}`)}: {alerts.counts[k]}
-                  </Badge>
-                ))}
-            </div>
-          )}
-        </Card>
-      )}
-
+      {/* quick actions: only what this user may do */}
       <Card title={t('home.quickActions')}>
         <div className="row wrap">
-          <Button variant="primary" size="lg" disabled title={t('home.comingSoon')}>
-            {t('nav.pos')}
-          </Button>
-          {session?.permissions.includes('product.view') === true && (
-            <Button size="lg" onClick={() => navigate('products')}>
-              {t('nav.products')}
-            </Button>
-          )}
-          {session?.permissions.includes('user.manage') === true && (
-            <Button size="lg" onClick={() => navigate('users')}>
-              {t('nav.users')}
-            </Button>
-          )}
-          {session?.permissions.includes('report.audit') === true && (
-            <Button size="lg" onClick={() => navigate('audit')}>
-              {t('nav.audit')}
-            </Button>
-          )}
-          <Button size="lg" onClick={() => navigate('settings')}>
-            {t('nav.settings')}
-          </Button>
+          {can('stock.receive') && <Button onClick={() => navigate('purchases')}>🚚 {t('nav.purchases')}</Button>}
+          {can('product.view') && <Button onClick={() => navigate('products')}>📦 {t('nav.products')}</Button>}
+          {can('customer.view') && <Button onClick={() => navigate('customers')}>👥 {t('nav.customers')}</Button>}
+          {can('report.sales') && <Button onClick={() => navigate('reports')}>📈 {t('nav.reports')}</Button>}
+          {can('user.manage') && <Button onClick={() => navigate('users')}>🔑 {t('nav.users')}</Button>}
+          <Button onClick={() => navigate('settings')}>⚙️ {t('nav.settings')}</Button>
         </div>
-        <p className="small muted" style={{ marginBlockStart: 'var(--s-4)' }}>
-          {t('home.comingSoon')}
-        </p>
       </Card>
     </div>
   );

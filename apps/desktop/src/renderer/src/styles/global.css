@@ -832,3 +832,13 @@ tfoot th { border-top: 2px solid var(--c-border); }
 .demo-bar { display: flex; align-items: center; justify-content: center; gap: var(--s-3); padding: 4px var(--s-4); background: #b45309; color: #fff; font-size: .9rem; position: sticky; top: 0; z-index: 50; }
 .demo-bar strong { letter-spacing: .15em; }
 .menu .btn { white-space: nowrap; }
+
+/* Home screen: one big action, today's numbers, then only what needs attention */
+.home-hero { display: grid; grid-template-columns: minmax(220px, 280px) 1fr; gap: var(--s-4); align-items: stretch; }
+.home-sell { display: flex; }
+.home-sell .btn { flex: 1; min-height: 96px; font-size: 1.35rem; }
+.home-today { margin: 0; }
+.attention-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-3); }
+.money-list { margin: 0; display: grid; gap: var(--s-2); }
+.money-list dd { margin: 0; font-weight: 700; }
+@media (max-width: 900px) { .home-hero { grid-template-columns: 1fr; } }

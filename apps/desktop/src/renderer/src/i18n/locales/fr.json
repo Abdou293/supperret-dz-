@@ -126,7 +126,19 @@
     "noSalesToday": "Pas encore de vente aujourd'hui",
     "backup": "Sauvegarde",
     "noBackupYet": "Aucune sauvegarde pour l'instant",
-    "lastBackup": "Dernière sauvegarde : {{date}}"
+    "lastBackup": "Dernière sauvegarde : {{date}}",
+    "startSelling": "Commencer à vendre",
+    "attention": "À surveiller",
+    "allGood": "Tout va bien ✔",
+    "money": "Argent et stock",
+    "stockValue": "Valeur du stock (prix d'achat)",
+    "attn": {
+      "stock": "{{count}} alerte(s) de stock (rupture, péremption, bas)",
+      "customersOwe": "Les clients vous doivent {{amount}}",
+      "weOwe": "Vous devez {{amount}} aux fournisseurs",
+      "oldBackup": "Dernière sauvegarde il y a {{days}} jours",
+      "trial": "L'essai se termine dans {{days}} jours"
+    }
   },
   "users": {
     "title": "Utilisateurs",
