@@ -51,7 +51,7 @@ export function saveSupplier(ctx: AppContext, input: SupplierInput, session: Aut
     if (input.id === undefined) {
       const id = uuidv7();
       insertSynced(ctx, 'suppliers', { ...baseColumns(ctx, id), name, search_key: normalizeSearch(name), phone, address_line: address, note, balance_centimes: 0, active: 1 });
-      writeAudit(ctx, { action: AUDIT_ACTIONS.supplierCreated, userId: session.userId, userName: session.userName, entityTable: 'suppliers', entityId: id });
+      writeAudit(ctx, { action: AUDIT_ACTIONS.supplierCreated, userId: session.userId, userName: session.userName, entityTable: 'suppliers', entityId: id, metadata: { name } });
       return getSupplier(ctx, id);
     }
     getSupplier(ctx, input.id);
@@ -63,7 +63,7 @@ export function saveSupplier(ctx: AppContext, input: SupplierInput, session: Aut
     const { balance_centimes: _b, ...payload } = after;
     void _b;
     enqueue(ctx.db, { table: 'suppliers', rowId: input.id, op: 'update', payload, storeId, deviceId: ctx.deviceId }, now);
-    writeAudit(ctx, { action: AUDIT_ACTIONS.supplierUpdated, userId: session.userId, userName: session.userName, entityTable: 'suppliers', entityId: input.id });
+    writeAudit(ctx, { action: AUDIT_ACTIONS.supplierUpdated, userId: session.userId, userName: session.userName, entityTable: 'suppliers', entityId: input.id, metadata: { name } });
     return getSupplier(ctx, input.id);
   });
 }
@@ -109,7 +109,7 @@ export function paySupplier(ctx: AppContext, input: SupplierPaymentInput, sessio
       recordCash(ctx, { shiftId: shift.id, userId: session.userId, direction: 'out', category: 'supplier_payment', amount, reason: note ?? supplier.name, refTable: 'suppliers', refId: supplier.id });
     }
     addSupplierEntry(ctx, supplier.id, 'payment', -amount, null, session.userId, note);
-    writeAudit(ctx, { action: AUDIT_ACTIONS.supplierPaid, userId: session.userId, userName: session.userName, entityTable: 'suppliers', entityId: supplier.id, metadata: { amountCentimes: amount, fromDrawer: input.fromDrawer } });
+    writeAudit(ctx, { action: AUDIT_ACTIONS.supplierPaid, userId: session.userId, userName: session.userName, entityTable: 'suppliers', entityId: supplier.id, metadata: { name: supplier.name, amountCentimes: amount, fromDrawer: input.fromDrawer } });
     return getSupplier(ctx, supplier.id);
   });
 }

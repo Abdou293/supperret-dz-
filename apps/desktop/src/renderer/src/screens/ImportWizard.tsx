@@ -492,7 +492,7 @@ export function ImportWizard({ onClose }: { onClose: () => void }): ReactNode {
                 <div className="count-grid">
                   <div className="count-tile">
                     <span className="small muted">{t("import.countNew")}</span>
-                    <strong className="pos">{num(preview.counts.new)}</strong>
+                    <strong className="gain">{num(preview.counts.new)}</strong>
                   </div>
                   <div className="count-tile">
                     <span className="small muted">
@@ -572,7 +572,7 @@ export function ImportWizard({ onClose }: { onClose: () => void }): ReactNode {
             <div className="count-grid">
               <div className="count-tile">
                 <span className="small muted">{t("import.created")}</span>
-                <strong className="pos">{num(result.created)}</strong>
+                <strong className="gain">{num(result.created)}</strong>
               </div>
               <div className="count-tile">
                 <span className="small muted">{t("import.updated")}</span>

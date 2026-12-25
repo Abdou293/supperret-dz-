@@ -27,9 +27,12 @@ export function HomeScreen(): ReactNode {
   const canSeeStock = can('stock.view');
   const [alerts, setAlerts] = useState<StockAlertSummary | null>(null);
   const [dash, setDash] = useState<DashboardData | null>(null);
+  const [noProducts, setNoProducts] = useState(false);
   const [now] = useState(() => Date.now());
 
+  const canSeeFigures = can('report.sales');
   useEffect(() => {
+    if (!canSeeFigures) return;
     let cancelled = false;
     void (async () => {
       const r = await tryCall('dashboard:get');
@@ -38,7 +41,20 @@ export function HomeScreen(): ReactNode {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [canSeeFigures]);
+
+  const canCreate = can('product.create');
+  useEffect(() => {
+    if (!canCreate) return;
+    let cancelled = false;
+    void (async () => {
+      const r = await tryCall('products:list', { limit: 1, offset: 0 });
+      if (!cancelled && r.ok) setNoProducts(r.data.total === 0);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [canCreate]);
 
   useEffect(() => {
     if (!canSeeStock) return;
@@ -52,27 +68,30 @@ export function HomeScreen(): ReactNode {
     };
   }, [canSeeStock]);
 
-  const alertTotal = alerts === null ? 0 : Object.values(alerts.counts).reduce((a, b) => a + b, 0);
   const backupDays = dash?.lastBackupAt == null ? null : Math.floor((now - Date.parse(dash.lastBackupAt)) / 86_400_000);
 
   // "Needs your attention": only real problems. Each item has the button that fixes it.
-  const attention: { key: string; tone: 'danger' | 'warn'; text: string; go: Route; label: string }[] = [];
-  if (canSeeStock && alertTotal > 0 && alerts !== null) {
-    const urgent = alerts.counts.expired + alerts.counts.out + alerts.counts.negative;
-    attention.push({ key: 'stock', tone: urgent > 0 ? 'danger' : 'warn', text: t('home.attn.stock', { count: alertTotal }), go: 'stock', label: t('nav.stock') });
+  const attention: { key: string; tone: 'danger' | 'warn'; text: string; go: Route; focus?: string; label: string }[] = [];
+  if (canSeeStock && alerts !== null) {
+    for (const kind of ['expired', 'out', 'negative', 'expiring', 'low'] as const) {
+      const count = alerts.counts[kind];
+      if (count === 0) continue;
+      const urgent = kind === 'expired' || kind === 'out' || kind === 'negative';
+      attention.push({ key: kind, tone: urgent ? 'danger' : 'warn', text: t(`home.attn.${kind}`, { count }), go: 'stock', focus: kind, label: t('home.see') });
+    }
   }
   if (dash !== null && dash.customersOweCentimes > 0 && can('customer.view')) {
-    attention.push({ key: 'cust', tone: 'warn', text: t('home.attn.customersOwe', { amount: formatMoney(dash.customersOweCentimes, fmt) }), go: 'customers', label: t('nav.customers') });
+    attention.push({ key: 'cust', tone: 'warn', text: t('home.attn.customersOwe', { amount: formatMoney(dash.customersOweCentimes, fmt) }), go: 'customers', focus: 'debts', label: t('home.see') });
   }
   if (dash !== null && dash.weOweCentimes > 0 && can('supplier.view')) {
-    attention.push({ key: 'supp', tone: 'warn', text: t('home.attn.weOwe', { amount: formatMoney(dash.weOweCentimes, fmt) }), go: 'suppliers', label: t('nav.suppliers') });
+    attention.push({ key: 'supp', tone: 'warn', text: t('home.attn.weOwe', { amount: formatMoney(dash.weOweCentimes, fmt) }), go: 'suppliers', label: t('home.see') });
   }
   if (dash !== null && can('backup.create')) {
-    if (dash.lastBackupAt === null) attention.push({ key: 'bk', tone: 'danger', text: t('home.noBackupYet'), go: 'settings', label: t('nav.settings') });
-    else if (backupDays !== null && backupDays >= 3) attention.push({ key: 'bk', tone: 'warn', text: t('home.attn.oldBackup', { days: backupDays }), go: 'settings', label: t('nav.settings') });
+    if (dash.lastBackupAt === null) attention.push({ key: 'bk', tone: 'danger', text: t('home.noBackupYet'), go: 'settings', focus: 'backup', label: t('home.backupNow') });
+    else if (backupDays !== null && backupDays >= 3) attention.push({ key: 'bk', tone: 'warn', text: t('home.attn.oldBackup', { days: backupDays }), go: 'settings', focus: 'backup', label: t('home.backupNow') });
   }
   if (license.state === 'trial' && license.trialDaysLeft !== null && license.trialDaysLeft <= 7) {
-    attention.push({ key: 'trial', tone: 'warn', text: t('home.attn.trial', { days: license.trialDaysLeft }), go: 'settings', label: t('nav.settings') });
+    attention.push({ key: 'trial', tone: 'warn', text: t('home.attn.trial', { days: license.trialDaysLeft }), go: 'settings', focus: 'license', label: t('home.see') });
   }
 
   return (
@@ -83,12 +102,31 @@ export function HomeScreen(): ReactNode {
           <p className="muted">{store?.name}</p>
         </div>
         <div className="row">
-          {license.state === 'trial' && license.trialDaysLeft !== null && <Badge tone="warn">{t('license.trialDaysLeft', { count: license.trialDaysLeft })}</Badge>}
           {license.state === 'licensed' && <Badge tone="ok">{t('license.licensed')}</Badge>}
         </div>
       </div>
 
       {license.readOnly && <Banner tone="danger">{t('license.readOnlyBanner')}</Banner>}
+
+      {noProducts && (
+        <Card title={t('home.start.title')}>
+          <ol className="start-steps">
+            <li>
+              <span className="grow"><strong>{t('home.start.products')}</strong><span className="small muted">{t('home.start.productsHint')}</span></span>
+              <Button variant="primary" onClick={() => navigate('products', 'new')}>+ {t('products.add')}</Button>
+              {can('product.import') && <Button onClick={() => navigate('products', 'import')}>{t('products.import')}</Button>}
+            </li>
+            <li>
+              <span className="grow"><strong>{t('home.start.printer')}</strong><span className="small muted">{t('home.start.printerHint')}</span></span>
+              <Button onClick={() => navigate('settings', 'printing')}>{t('settings.printing')}</Button>
+            </li>
+            <li>
+              <span className="grow"><strong>{t('home.start.sell')}</strong><span className="small muted">{t('home.start.sellHint')}</span></span>
+              <Button onClick={() => navigate('pos')}>{t('home.startSelling')}</Button>
+            </li>
+          </ol>
+        </Card>
+      )}
 
       {/* 1 + 2: what to do now, and how today is going */}
       <div className="home-hero">
@@ -99,7 +137,7 @@ export function HomeScreen(): ReactNode {
             </Button>
           </div>
         )}
-        <div className="stat-grid home-today">
+        {canSeeFigures && <div className="stat-grid home-today">
           <Card tight>
             <div className="stat-label">{t('home.todaySales')}</div>
             <div className="stat-value" data-testid="dash-sales">{dash === null ? '…' : formatMoney(dash.today.salesCentimes, fmt)}</div>
@@ -118,12 +156,21 @@ export function HomeScreen(): ReactNode {
             <div className="stat-label">{t('home.cash')}</div>
             <div className="stat-value">{dash?.drawerCentimes == null ? '—' : formatMoney(dash.drawerCentimes, fmt)}</div>
           </Card>
-        </div>
+        </div>}
       </div>
+
+      {(can('stock.receive') || canCreate || can('customer.collect_debt')) && (
+        <div className="row wrap">
+          {can('stock.receive') && <Button onClick={() => navigate('purchases', 'new')}>🚚 {t('home.do.purchase')}</Button>}
+          {canCreate && <Button onClick={() => navigate('products', 'new')}>📦 {t('home.do.product')}</Button>}
+          {can('customer.collect_debt') && <Button onClick={() => navigate('customers', 'debts')}>💵 {t('home.do.debt')}</Button>}
+          {can('report.sales') && <Button onClick={() => navigate('reports')}>📈 {t('nav.reports')}</Button>}
+        </div>
+      )}
 
       {/* 3: what needs attention */}
       <Card title={t('home.attention')}>
-        {dash === null ? (
+        {canSeeFigures && dash === null ? (
           <p className="muted">…</p>
         ) : attention.length === 0 ? (
           <Banner tone="ok">{t('home.allGood')}</Banner>
@@ -132,7 +179,7 @@ export function HomeScreen(): ReactNode {
             {attention.map((a) => (
               <li key={a.key} className="row-between wrap">
                 <span className="row"><Badge tone={a.tone}>{a.tone === 'danger' ? '!' : '•'}</Badge> {a.text}</span>
-                <Button size="sm" onClick={() => navigate(a.go)}>{a.label}</Button>
+                <Button size="sm" onClick={() => navigate(a.go, a.focus)}>{a.label}</Button>
               </li>
             ))}
           </ul>
@@ -168,18 +215,6 @@ export function HomeScreen(): ReactNode {
           )}
         </div>
       )}
-
-      {/* quick actions: only what this user may do */}
-      <Card title={t('home.quickActions')}>
-        <div className="row wrap">
-          {can('stock.receive') && <Button onClick={() => navigate('purchases')}>🚚 {t('nav.purchases')}</Button>}
-          {can('product.view') && <Button onClick={() => navigate('products')}>📦 {t('nav.products')}</Button>}
-          {can('customer.view') && <Button onClick={() => navigate('customers')}>👥 {t('nav.customers')}</Button>}
-          {can('report.sales') && <Button onClick={() => navigate('reports')}>📈 {t('nav.reports')}</Button>}
-          {can('user.manage') && <Button onClick={() => navigate('users')}>🔑 {t('nav.users')}</Button>}
-          <Button onClick={() => navigate('settings')}>⚙️ {t('nav.settings')}</Button>
-        </div>
-      </Card>
     </div>
   );
 }

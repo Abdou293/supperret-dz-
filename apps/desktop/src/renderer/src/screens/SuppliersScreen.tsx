@@ -3,16 +3,18 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LedgerEntryView, PurchaseListItem, SupplierSummary } from '@grocerypos/shared';
 import { tryCall } from '../lib/api.js';
+import { centimesToInput } from '../lib/catalog.js';
 import { formatDateTime, formatMoney } from '../lib/format.js';
 import { useAppStore, useFormatContext, usePermission } from '../store/app.store.js';
 import { Badge, Banner, Button, Field, Modal, Spinner, TextInput } from '../components/ui.jsx';
-import { LedgerTable, typedMoney } from './PartnerParts.jsx';
+import { DebtHeadline, LedgerTable, typedMoney } from './PartnerParts.jsx';
 
 /** Suppliers and what the shop owes them. */
 export function SuppliersScreen(): ReactNode {
   const { t } = useTranslation();
   const fmt = useFormatContext();
   const canManage = usePermission('supplier.manage');
+  const canPay = usePermission('supplier.pay');
   const [query, setQuery] = useState('');
   const [list, setList] = useState<SupplierSummary[] | null>(null);
   const [token, setToken] = useState(0);
@@ -31,26 +33,31 @@ export function SuppliersScreen(): ReactNode {
   const owed = (list ?? []).reduce((a, s) => a + Math.max(s.balanceCentimes, 0), 0);
 
   return (
-    <div className="stack">
+    <div className="stack screen-fill">
       <div className="row-between wrap">
         <div>
           <h1>{t('nav.suppliers')}</h1>
           <p className="muted small">{t('suppliers.totalOwed', { amount: formatMoney(owed, fmt) })}</p>
         </div>
-        {canManage && <Button variant="primary" onClick={() => setEditing('new')}>{t('suppliers.add')}</Button>}
+        {canManage && <Button variant="primary" onClick={() => setEditing('new')}>+ {t('suppliers.add')}</Button>}
       </div>
       <div className="filters"><input className="input" type="search" value={query} placeholder={t('partners.search')} onChange={(e) => setQuery(e.target.value)} /></div>
-      {list === null ? <Spinner /> : list.length === 0 ? <div className="card center muted">{t('suppliers.empty')}</div> : (
+      {list === null ? <Spinner /> : list.length === 0 ? <div className="card empty"><p className="muted">{t('suppliers.empty')}</p></div> : (
         <div className="table-wrap">
           <table className="table">
             <thead><tr><th>{t('pos.name')}</th><th>{t('pos.phone')}</th><th className="num">{t('suppliers.weOwe')}</th><th /></tr></thead>
             <tbody>
               {list.map((s) => (
                 <tr key={s.id} data-testid="supplier-row">
-                  <td>{s.name}</td>
+                  <td><button type="button" className="name-btn" onClick={() => setOpen(s.id)}>{s.name}</button></td>
                   <td className="mono small" dir="ltr">{s.phone ?? ''}</td>
                   <td className="num">{s.balanceCentimes > 0 ? <Badge tone="warn">{formatMoney(s.balanceCentimes, fmt)}</Badge> : formatMoney(0, fmt)}</td>
-                  <td className="num"><Button size="sm" onClick={() => setOpen(s.id)}>{t('partners.statement')}</Button></td>
+                  <td>
+                    <div className="row" style={{ justifyContent: 'flex-end' }}>
+                      {canPay && s.balanceCentimes > 0 && <Button size="sm" variant="primary" onClick={() => setOpen(s.id)}>{t('suppliers.pay')}</Button>}
+                      <Button size="sm" variant="ghost" onClick={() => setOpen(s.id)}>{t('partners.statement')}</Button>
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -100,11 +107,12 @@ function SupplierModal({ id, onClose, onEdit }: { id: string; onClose: () => voi
   return (
     <Modal title={s.name} size="lg" onClose={onClose} footer={<>{canManage && <Button onClick={() => onEdit(s)}>{t('app.edit')}</Button>}<Button onClick={onClose}>{t('app.close')}</Button></>}>
       <div className="stack">
-        <Badge tone={s.balanceCentimes > 0 ? 'warn' : 'ok'}>{t('suppliers.weOwe')}: {formatMoney(s.balanceCentimes, fmt)}</Badge>
+        <DebtHeadline label={t('suppliers.weOwe')} amount={s.balanceCentimes} />
         {error !== null && <Banner tone="danger">{error}</Banner>}
         {canPay && s.balanceCentimes > 0 && (
           <div className="row wrap" style={{ alignItems: 'flex-end' }}>
-            <Field label={t('suppliers.payAmount')}><TextInput value={amount} onChange={setAmount} inputMode="decimal" /></Field>
+            <Field label={t('suppliers.payAmount')}><TextInput autoFocus value={amount} onChange={setAmount} inputMode="decimal" /></Field>
+            <Button variant="ghost" onClick={() => setAmount(centimesToInput(s.balanceCentimes))}>{t('partners.payAll')}</Button>
             <label className="row"><input type="checkbox" checked={fromDrawer} onChange={(e) => setFromDrawer(e.target.checked)} />{t('suppliers.fromDrawer')}</label>
             <Button variant="primary" disabled={typedMoney(amount) === null} onClick={() => void pay()}>{t('suppliers.pay')}</Button>
           </div>
@@ -121,7 +129,7 @@ function SupplierModal({ id, onClose, onEdit }: { id: string; onClose: () => voi
   );
 }
 
-function SupplierEditModal({ supplier, onClose, onSaved }: { supplier: SupplierSummary | null; onClose: () => void; onSaved: () => void }): ReactNode {
+export function SupplierEditModal({ supplier, onClose, onSaved }: { supplier: SupplierSummary | null; onClose: () => void; onSaved: (s: SupplierSummary) => void }): ReactNode {
   const { t } = useTranslation();
   const [name, setName] = useState(supplier?.name ?? '');
   const [phone, setPhone] = useState(supplier?.phone ?? '');
@@ -130,7 +138,7 @@ function SupplierEditModal({ supplier, onClose, onSaved }: { supplier: SupplierS
   const [error, setError] = useState<string | null>(null);
   const save = async (): Promise<void> => {
     const r = await tryCall('suppliers:save', { ...(supplier === null ? {} : { id: supplier.id }), name, phone: phone.trim() === '' ? null : phone, addressLine: address.trim() === '' ? null : address, note: note.trim() === '' ? null : note });
-    if (r.ok) onSaved(); else setError(t(r.error.messageKey));
+    if (r.ok) onSaved(r.data); else setError(t(r.error.messageKey));
   };
   return (
     <Modal title={supplier === null ? t('suppliers.add') : t('app.edit')} onClose={onClose} footer={<><Button onClick={onClose}>{t('app.cancel')}</Button><Button variant="primary" disabled={name.trim() === ''} onClick={() => void save()}>{t('app.save')}</Button></>}>

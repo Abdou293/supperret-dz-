@@ -17,7 +17,7 @@ import { tryCall } from '../lib/api.js';
 import { centimesToInput } from '../lib/catalog.js';
 import { formatDateTime, formatInteger, formatMoney, formatQty } from '../lib/format.js';
 import { useAppStore, useFormatContext, usePermission } from '../store/app.store.js';
-import { Badge, Banner, Button, Field, Modal, Select, TextInput } from '../components/ui.jsx';
+import { Badge, Banner, Button, Chips, Field, Modal, Select, TextInput } from '../components/ui.jsx';
 import type { CartLine } from '../store/cart.store.js';
 import { printSaleReceipt } from '../lib/print.js';
 import { ReceiptPreviewModal } from './PrintModals.jsx';
@@ -36,12 +36,15 @@ export function PayModal({
   totalCentimes,
   customer,
   buildInput,
+  onCustomer,
   onClose,
   onDone,
 }: {
   totalCentimes: number;
   customer: CustomerSummary | null;
   buildInput: (payments: PaymentInput[]) => Parameters<typeof tryCall<'sales:finalize'>>[1];
+  /** Credit was chosen without a customer: pick one here instead of starting again. */
+  onCustomer: (c: CustomerSummary | null) => void;
   onClose: () => void;
   onDone: (sale: SaleDetail) => void;
 }): ReactNode {
@@ -56,6 +59,7 @@ export function PayModal({
   const [credit, setCredit] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [picking, setPicking] = useState(false);
 
   const cashOnlyDue = roundCash(totalCentimes, step).rounded;
   const due = mode === 'cash' ? cashOnlyDue : totalCentimes;
@@ -93,7 +97,7 @@ export function PayModal({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Enter') {
+      if (e.key === 'Enter' && !picking && !e.repeat) {
         e.preventDefault();
         void confirm();
       }
@@ -102,7 +106,14 @@ export function PayModal({
     return () => window.removeEventListener('keydown', onKey);
   });
 
+  // The notes a customer is likely to hand over: the next round amounts above what is due.
+  const notes = [...new Set([200_00, 500_00, 1000_00, 2000_00].map((n) => Math.ceil(cashOnlyDue / n) * n))].filter((n) => n > cashOnlyDue).sort((a, b) => a - b).slice(0, 4);
+  const got = money(received);
+  const short = mode === 'cash' && received.trim() !== '' && got !== null && got < cashOnlyDue ? cashOnlyDue - got : 0;
+  const creditOver = customer !== null && customer.balanceCentimes + (mode === 'credit' ? totalCentimes : (money(credit) ?? 0)) > customer.creditLimitCentimes;
+
   return (
+    <>
     <Modal
       title={t('pos.payTitle')}
       onClose={onClose}
@@ -132,6 +143,13 @@ export function PayModal({
         {mode === 'cash' && (
           <Field label={t('pos.received')}>
             <TextInput autoFocus value={received} onChange={setReceived} inputMode="decimal" placeholder={centimesToInput(cashOnlyDue)} />
+            <div className="cash-notes">
+              <button type="button" className="chip" aria-pressed={received.trim() === ''} onClick={() => setReceived('')}>{t('pos.exact')}</button>
+              {notes.map((n) => (
+                <button key={n} type="button" className="chip" aria-pressed={got === n} onClick={() => setReceived(centimesToInput(n))}>{formatMoney(n, fmt, { showCurrency: false })}</button>
+              ))}
+            </div>
+            {short > 0 && <span className="field-error">{t('pos.short', { amount: formatMoney(short, fmt) })}</span>}
           </Field>
         )}
         {mode === 'split' && (
@@ -151,7 +169,14 @@ export function PayModal({
           </div>
         )}
         {(mode === 'credit' || (mode === 'split' && (money(credit) ?? 0) > 0)) &&
-          (customer === null ? <Banner tone="warn">{t('pos.creditNeedsCustomer')}</Banner> : <Banner>{t('pos.creditFor', { name: customer.name })}</Banner>)}
+          (customer === null ? (
+            <Banner tone="warn" action={<Button size="sm" variant="primary" onClick={() => setPicking(true)}>{t('pos.pickCustomer')}</Button>}>{t('pos.creditNeedsCustomer')}</Banner>
+          ) : (
+            <Banner tone={creditOver ? 'warn' : 'info'} action={<Button size="sm" onClick={() => setPicking(true)}>{t('app.edit')}</Button>}>
+              {t('pos.creditFor', { name: customer.name })}
+              <div className="small">{t('pos.creditState', { owes: formatMoney(customer.balanceCentimes, fmt), limit: formatMoney(customer.creditLimitCentimes, fmt) })}</div>
+            </Banner>
+          ))}
         {plan.change > 0 && (
           <div className="pos-change" data-testid="pay-change">
             {t('pos.change')}: <strong>{formatMoney(plan.change, fmt)}</strong>
@@ -160,6 +185,8 @@ export function PayModal({
         {error !== null && <Banner tone="danger">{error}</Banner>}
       </div>
     </Modal>
+    {picking && <CustomerModal onClose={() => setPicking(false)} onPick={(c) => { onCustomer(c); setPicking(false); }} />}
+    </>
   );
 }
 
@@ -173,6 +200,18 @@ export function SaleDoneModal({ sale, onClose, printError }: { sale: SaleDetail;
     const e = await printSaleReceipt(t, sale.id, false);
     if (e === null) { toast('ok', t('print.sent')); setErr(null); } else setErr(e);
   };
+  // Enter moves on to the next customer. (A scan does too: see PosScreen.)
+  useEffect(() => {
+    if (preview) return;
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== 'Enter' || e.repeat || e.defaultPrevented) return;
+      if (e.target instanceof HTMLButtonElement) return; // Enter on a focused button presses that button
+      e.preventDefault();
+      onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [preview, onClose]);
   return (
     <>
     <Modal title={t('pos.saleDone')} onClose={onClose} footer={<><Button onClick={() => setPreview(true)}>{t('print.preview')}</Button><Button onClick={() => void print()}>{t('print.print')}</Button><Button variant="primary" size="lg" onClick={onClose}>{t('pos.newSale')}</Button></>}>
@@ -200,7 +239,8 @@ export function QtyModal({ name, unit, initial, onClose, onOk }: { name: string;
   const { t } = useTranslation();
   const [text, setText] = useState(initial);
   const q = parseQty(text);
-  const ok = q !== null && q > 0;
+  // 100 000 units on one line is a barcode typed in the wrong box, not a sale.
+  const ok = q !== null && q > 0 && q <= 100_000_000;
   return (
     <Modal title={name} onClose={onClose} footer={<><Button onClick={onClose}>{t('app.cancel')}</Button><Button variant="primary" disabled={!ok} onClick={() => ok && onOk(q)}>{t('app.confirm')}</Button></>}>
       <form onSubmit={(e) => { e.preventDefault(); if (ok) onOk(q); }}>
@@ -212,12 +252,18 @@ export function QtyModal({ name, unit, initial, onClose, onOk }: { name: string;
   );
 }
 
+/** 0–100 as basis points; anything else (a lone ".", letters) is `null`, never an exception. */
+function typedPercent(text: string): number | null {
+  const n = Number(text.replace(',', '.'));
+  return text.trim() === '' || !Number.isFinite(n) || n < 0 || n > 100 ? null : percentToBp(n);
+}
+
 /** A discount: percent or amount. Used for a line or the whole sale. */
 export function DiscountModal({ title, onClose, onOk }: { title: string; onClose: () => void; onOk: (d: { bp: number; centimes: number }) => void }): ReactNode {
   const { t } = useTranslation();
   const [kind, setKind] = useState<'percent' | 'amount'>('percent');
   const [text, setText] = useState('');
-  const value = kind === 'percent' ? (text.trim() === '' ? null : percentToBp(Number(text.replace(',', '.')))) : money(text);
+  const value = kind === 'percent' ? typedPercent(text) : money(text);
   const ok = value !== null && Number.isFinite(value) && value >= 0;
   const submit = (): void => {
     if (!ok) return;
@@ -226,7 +272,7 @@ export function DiscountModal({ title, onClose, onOk }: { title: string; onClose
   return (
     <Modal title={title} onClose={onClose} footer={<><Button onClick={() => onOk({ bp: 0, centimes: 0 })}>{t('pos.removeDiscount')}</Button><Button variant="primary" disabled={!ok} onClick={submit}>{t('app.confirm')}</Button></>}>
       <form className="stack" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-        <Select value={kind} onChange={setKind} options={[{ value: 'percent', label: t('pos.percent') }, { value: 'amount', label: t('pos.amount') }]} />
+        <Chips value={kind} onChange={setKind} options={[{ value: 'percent', label: t('pos.percent') }, { value: 'amount', label: t('pos.amount') }]} />
         <Field label={kind === 'percent' ? '%' : t('pos.amount')}>
           <TextInput autoFocus value={text} onChange={setText} inputMode="decimal" />
         </Field>
@@ -238,7 +284,8 @@ export function DiscountModal({ title, onClose, onOk }: { title: string; onClose
 export function PriceModal({ line, onClose, onOk }: { line: CartLine; onClose: () => void; onOk: (price: number) => void }): ReactNode {
   const { t } = useTranslation();
   const [text, setText] = useState(centimesToInput(line.unitPriceCentimes));
-  const v = money(text);
+  const typed = money(text);
+  const v = typed !== null && typed <= 1_000_000_000 ? typed : null;
   return (
     <Modal title={t('pos.changePrice')} onClose={onClose} footer={<><Button onClick={onClose}>{t('app.cancel')}</Button><Button variant="primary" disabled={v === null} onClick={() => v !== null && onOk(v)}>{t('app.confirm')}</Button></>}>
       <form onSubmit={(e) => { e.preventDefault(); if (v !== null) onOk(v); }}>
@@ -278,7 +325,9 @@ export function CustomerModal({ onClose, onPick }: { onClose: () => void; onPick
   return (
     <Modal title={t('pos.customer')} onClose={onClose} footer={<Button onClick={() => onPick(null)}>{t('pos.noCustomer')}</Button>}>
       <div className="stack">
-        <TextInput autoFocus value={q} onChange={setQ} placeholder={t('pos.searchCustomer')} />
+        <form onSubmit={(e) => { e.preventDefault(); const first = list[0]; if (q.trim() !== '' && first !== undefined) onPick(first); }}>
+          <TextInput autoFocus value={q} onChange={setQ} placeholder={t('pos.searchCustomer')} />
+        </form>
         <div className="stack-sm" style={{ maxHeight: 220, overflow: 'auto' }}>
           {list.map((c) => (
             <button key={c.id} type="button" className="btn btn-block" onClick={() => onPick(c)}>
@@ -307,7 +356,7 @@ export function CustomerModal({ onClose, onPick }: { onClose: () => void; onPick
 
 // ── Held carts ─────────────────────────────────────────────────────────────
 
-export function HeldCartsModal({ onClose, onResume }: { onClose: () => void; onResume: (payload: string) => void }): ReactNode {
+export function HeldCartsModal({ onClose, onResume, cartBusy }: { /** The till still has items: resuming now would lose them. */ cartBusy: boolean; onClose: () => void; onResume: (payload: string) => void }): ReactNode {
   const { t } = useTranslation();
   const fmt = useFormatContext();
   const [list, setList] = useState<HeldCartSummary[] | null>(null);
@@ -334,6 +383,7 @@ export function HeldCartsModal({ onClose, onResume }: { onClose: () => void; onR
   return (
     <Modal title={t('pos.heldTitle')} onClose={onClose}>
       <div className="stack-sm">
+        {cartBusy && (list?.length ?? 0) > 0 && <Banner tone="warn">{t('pos.heldBusy')}</Banner>}
         {list?.length === 0 && <p className="muted">{t('pos.noHeld')}</p>}
         {list?.map((c) => (
           <div key={c.id} className="row">
@@ -341,7 +391,7 @@ export function HeldCartsModal({ onClose, onResume }: { onClose: () => void; onR
               <strong>{c.label}</strong>
               <div className="small muted">{t('pos.itemsCount', { count: c.itemCount })} · {formatDateTime(c.createdAt, fmt)}</div>
             </div>
-            <Button variant="primary" size="sm" onClick={() => void resume(c.id)}>{t('pos.resume')}</Button>
+            <Button variant="primary" size="sm" disabled={cartBusy} onClick={() => void resume(c.id)}>{t('pos.resume')}</Button>
             <Button size="sm" onClick={() => void discard(c.id)}>{t('pos.discard')}</Button>
           </div>
         ))}
@@ -474,7 +524,7 @@ export function ShiftModal({ shiftId, onClose, onClosed }: { shiftId: string; on
               <Field label={t('shift.countedCash')} hint={t('shift.countedHint')}>
                 <TextInput value={counted} onChange={setCounted} inputMode="decimal" />
               </Field>
-              <Button variant="danger" onClick={() => void close()}>{t('shift.close')}</Button>
+              <Button variant="primary" onClick={() => void close()}>{t('shift.close')}</Button>
             </div>
           )}
           {error !== null && <Banner tone="danger">{error}</Banner>}

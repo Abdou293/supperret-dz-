@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { useEffect, useMemo, useState } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   UNIT_CODES,
@@ -22,8 +22,9 @@ import {
   inputToIso,
   qtyToInput,
 } from '../lib/catalog.js';
-import { useAppStore, usePermission } from '../store/app.store.js';
-import { Banner, Button, Field, Modal, Select, Spinner, TextInput } from '../components/ui.jsx';
+import { useAppStore, useFormatContext, usePermission } from '../store/app.store.js';
+import { formatMoney } from '../lib/format.js';
+import { Badge, Banner, Button, ConfirmModal, Field, Modal, Select, Spinner, TextInput } from '../components/ui.jsx';
 
 interface BarcodeRow {
   barcode: string;
@@ -107,14 +108,23 @@ type Errors = Partial<Record<'nameAr' | 'price' | 'wholesale' | 'cost' | 'tax' |
  */
 export function ProductEditor({
   productId,
+  initialBarcode = '',
+  noOpening = false,
   categories,
   onClose,
   onSaved,
+  onSavedMore,
 }: {
   productId: string | null;
+  /** The code that was scanned and not found: the form opens with it filled in. */
+  initialBarcode?: string;
+  /** Created from a purchase invoice: the invoice itself brings the stock in, so do not ask for it twice. */
+  noOpening?: boolean;
   categories: Category[];
   onClose: () => void;
   onSaved: (product: ProductDetail) => void;
+  /** Given: a "save and add another" button is offered, and the form stays open. */
+  onSavedMore?: () => void;
 }): ReactNode {
   const { t } = useTranslation();
   const language = useAppStore((s) => s.settings.language);
@@ -125,7 +135,13 @@ export function ProductEditor({
 
   const isNew = productId === null;
   const [loaded, setLoaded] = useState<ProductDetail | null>(null);
-  const [form, setForm] = useState<FormState>(isNew ? { ...EMPTY, barcodes: [{ barcode: '', pack: '1' }] } : EMPTY);
+  const [form, setForm] = useState<FormState>(isNew ? { ...EMPTY, barcodes: [{ barcode: initialBarcode, pack: '1' }] } : EMPTY);
+  const [touched, setTouched] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const [round, setRound] = useState(0);
+  const [exists, setExists] = useState<string | null>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const fmt = useFormatContext();
   const [errors, setErrors] = useState<Errors>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -155,6 +171,7 @@ export function ProductEditor({
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]): void => {
     setForm((f) => ({ ...f, [key]: value }));
+    setTouched(true);
     setErrors((e) => ({ ...e, [key]: undefined }));
   };
 
@@ -263,7 +280,7 @@ export function ProductEditor({
     return { input, opening };
   };
 
-  const save = async (): Promise<void> => {
+  const save = async (another = false): Promise<void> => {
     setServerError(null);
     const built = build();
     if (built === null) return;
@@ -286,7 +303,16 @@ export function ProductEditor({
       }
       if (result.ok) {
         toast('ok', isNew ? t('products.created') : t('app.saved'));
-        onSaved(result.data);
+        if (another && onSavedMore !== undefined) {
+          // The next product on the shelf is usually from the same family: keep category, unit and tax.
+          setForm((f) => ({ ...EMPTY, categoryId: f.categoryId, unit: f.unit, tax: f.tax, barcodes: [{ barcode: '', pack: '1' }] }));
+          setTouched(false);
+          setExists(null);
+          setRound((n) => n + 1);
+          onSavedMore();
+        } else {
+          onSaved(result.data);
+        }
       } else {
         setServerError(t(result.error.messageKey));
       }
@@ -295,26 +321,162 @@ export function ProductEditor({
     }
   };
 
+  const requestClose = (): void => {
+    if (touched) setLeaving(true);
+    else onClose();
+  };
+
+  /** Told straight away — before filling the whole form — that this barcode is already in the shop. */
+  const checkBarcode = async (code: string): Promise<void> => {
+    if (!isNew || code.trim().length < 4) return;
+    const r = await tryCall('products:search', { query: code.trim(), limit: 3 });
+    const same = r.ok ? r.data.find((p) => p.primaryBarcode === code.trim()) : undefined;
+    setExists(same === undefined ? null : language === 'fr' && same.nameFr !== null ? same.nameFr : same.nameAr);
+  };
+
+  /** Enter walks through the fields like a scanner-friendly form; on the last one it saves. */
+  const onKeyDown = (e: ReactKeyboardEvent): void => {
+    if (e.key !== 'Enter' || !(e.target instanceof HTMLInputElement) || e.target.type === 'checkbox') return;
+    e.preventDefault();
+    const fields = [...(bodyRef.current?.querySelectorAll<HTMLInputElement>('input:not([type=checkbox]):not(:disabled)') ?? [])];
+    const next = fields[fields.indexOf(e.target) + 1];
+    if (next === undefined) void save(onSavedMore !== undefined);
+    else { next.focus(); next.select(); }
+  };
+
+  const priceNow = parseMoney(form.price);
+  const costNow = parseMoney(form.cost);
+  const margin = priceNow !== null && costNow !== null && form.cost.trim() !== '' && costNow > 0 ? priceNow - costNow : null;
+
   const updateBarcode = (index: number, patch: Partial<BarcodeRow>): void => {
     setForm((f) => ({ ...f, barcodes: f.barcodes.map((b, i) => (i === index ? { ...b, ...patch } : b)) }));
     setErrors((e) => ({ ...e, barcodes: undefined }));
+    setTouched(true);
+    setExists(null);
   };
 
   const addGenerated = (): void => {
     const existing = new Set(form.barcodes.map((b) => b.barcode));
-    setForm((f) => ({ ...f, barcodes: [...f.barcodes, { barcode: generateInternalBarcode(existing), pack: '1' }] }));
+    setForm((f) => ({ ...f, barcodes: [...f.barcodes.filter((b) => b.barcode.trim() !== ''), { barcode: generateInternalBarcode(existing), pack: '1' }] }));
   };
 
+  const barcodeBlock = (
+    <div className="field" key={`codes-${round}`}>
+      <span className="field-label">{t('products.barcodes')}</span>
+      {form.barcodes.map((row, i) => (
+        <div className="barcode-row" data-short={!adv} key={i}>
+          <input
+            className="input mono"
+            dir="ltr"
+            autoFocus={isNew && i === 0 && initialBarcode === ''}
+            value={row.barcode}
+            placeholder={t('products.scanHere')}
+            onChange={(e) => updateBarcode(i, { barcode: e.target.value })}
+            onBlur={() => void checkBarcode(row.barcode)}
+            aria-label={t('products.barcodes')}
+          />
+          {adv && (
+            <input
+              className="input"
+              dir="ltr"
+              value={row.pack}
+              title={t('products.barcodePackHint')}
+              aria-label={t('products.barcodePack')}
+              inputMode="decimal"
+              onChange={(e) => updateBarcode(i, { pack: e.target.value })}
+            />
+          )}
+          {adv && <span className="xs muted nowrap">{i === 0 ? t('products.primary') : ''}</span>}
+          {adv ? (
+            <Button size="sm" variant="ghost" onClick={() => setForm((f) => ({ ...f, barcodes: f.barcodes.filter((_, j) => j !== i) }))} title={t('products.removeBarcode')}>
+              ✕
+            </Button>
+          ) : (
+            <Button variant="ghost" onClick={addGenerated} title={t('products.generateHint')}>
+              {t('products.noBarcode')}
+            </Button>
+          )}
+        </div>
+      ))}
+      {errors.barcodes !== undefined && (
+        <span className="field-error" role="alert">
+          {errors.barcodes}
+        </span>
+      )}
+      {exists !== null && <span className="field-error" role="alert">{t('products.alreadyThere', { name: exists })}</span>}
+      {adv && (
+        <div className="row wrap">
+          <Button size="sm" onClick={() => setForm((f) => ({ ...f, barcodes: [...f.barcodes, { barcode: '', pack: '1' }] }))}>
+            + {t('products.addBarcode')}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={addGenerated}>
+            {t('products.generateBarcode')}
+          </Button>
+          <span className="xs muted">{t('products.barcodePackHint')}</span>
+        </div>
+      )}
+    </div>
+  );
+
+  const nameField = (
+    <Field label={adv ? t('products.nameAr') : t('products.name')} error={errors.nameAr} required id="p-name-ar">
+      <TextInput id="p-name-ar" value={form.nameAr} onChange={(v) => set('nameAr', v)} autoFocus={!isNew || initialBarcode !== ''} maxLength={120} invalid={errors.nameAr !== undefined} />
+    </Field>
+  );
+  const categoryField = (
+    <Field label={t('products.category')} id="p-cat">
+      <Select id="p-cat" value={form.categoryId} options={categoryOptions} onChange={(v) => set('categoryId', v)} />
+    </Field>
+  );
+  const unitField = (
+    <Field label={t('products.unit')} id="p-unit" hint={unitLocked ? t('products.unitLocked') : undefined}>
+      <Select id="p-unit" value={form.unit} options={unitOptions} onChange={(v) => set('unit', v)} disabled={unitLocked} />
+    </Field>
+  );
+  const priceField = (
+    <Field label={t('products.price')} error={errors.price} required id="p-price" hint={priceLocked ? t('products.priceNeedsRight') : undefined}>
+      <TextInput id="p-price" value={form.price} onChange={(v) => set('price', v)} inputMode="decimal" disabled={priceLocked} invalid={errors.price !== undefined} />
+    </Field>
+  );
+  const costField = (canViewCost || isNew) && (
+    <Field label={t('products.cost')} error={errors.cost} id="p-cost">
+      <TextInput id="p-cost" value={form.cost} onChange={(v) => set('cost', v)} inputMode="decimal" disabled={priceLocked} />
+    </Field>
+  );
+  const marginNote = margin !== null && (
+    <div>
+      <Badge tone={margin > 0 ? 'ok' : 'danger'}>
+        {margin > 0 ? t('products.marginOk', { amount: formatMoney(margin, fmt) }) : t('products.marginBad')}
+      </Badge>
+    </div>
+  );
+  const openingFields = isNew && !noOpening && canReceive && form.trackStock && (
+    <>
+      <Field label={t('products.openingQty')} error={errors.openingQty} id="p-open">
+        <TextInput id="p-open" value={form.openingQty} onChange={(v) => set('openingQty', v)} inputMode={fractional ? 'decimal' : 'numeric'} />
+      </Field>
+      <Field label={t('products.openingExpiry')} error={errors.openingExpiry} id="p-open-exp">
+        <TextInput id="p-open-exp" value={form.openingExpiry} onChange={(v) => set('openingExpiry', v)} placeholder={t('app.datePlaceholder')} />
+      </Field>
+    </>
+  );
+
   return (
+    <>
     <Modal
       size="lg"
       title={isNew ? t('products.titleNew') : t('products.titleEdit')}
-      onClose={onClose}
+      onClose={requestClose}
       footer={
         <>
-          <Button onClick={onClose} disabled={busy}>
+          <Button variant="ghost" onClick={requestClose} disabled={busy}>
             {t('app.cancel')}
           </Button>
+          {isNew && onSavedMore !== undefined && (
+            <Button onClick={() => void save(true)} disabled={busy}>
+              {t('products.andAnother')}
+            </Button>
+          )}
           <Button variant="primary" onClick={() => void save()} disabled={busy || !ready}>
             {busy ? t('app.saving') : t('app.save')}
           </Button>
@@ -324,147 +486,84 @@ export function ProductEditor({
       {!ready ? (
         <Spinner label={t('app.loading')} />
       ) : (
-        <div className="stack">
+        <div className="stack" ref={bodyRef} onKeyDown={onKeyDown}>
           {serverError !== null && <Banner tone="danger">{serverError}</Banner>}
 
-          <div className="form-grid">
-            <Field label={t('products.nameAr')} error={errors.nameAr} required id="p-name-ar">
-              <TextInput id="p-name-ar" value={form.nameAr} onChange={(v) => set('nameAr', v)} autoFocus maxLength={120} invalid={errors.nameAr !== undefined} />
-            </Field>
-            {adv && (
-              <Field label={t('products.nameFr')} id="p-name-fr">
-                <TextInput id="p-name-fr" value={form.nameFr} onChange={(v) => set('nameFr', v)} maxLength={120} />
-              </Field>
-            )}
-            <Field label={t('products.category')} id="p-cat">
-              <Select id="p-cat" value={form.categoryId} options={categoryOptions} onChange={(v) => set('categoryId', v)} />
-            </Field>
-            {adv && (
-              <Field label={t('products.sku')} id="p-sku">
-                <TextInput id="p-sku" value={form.sku} onChange={(v) => set('sku', v)} maxLength={40} />
-              </Field>
-            )}
-          </div>
+          {!adv ? (
+            <>
+              {barcodeBlock}
+              {nameField}
+              <div className="form-grid">
+                {priceField}
+                {costField}
+              </div>
+              {marginNote}
+              <div className="form-grid">
+                {openingFields}
+                {categoryField}
+                {unitField}
+              </div>
+            </>
+          ) : (
+            <>
+              {isNew && barcodeBlock}
+              <div className="form-grid">
+                {nameField}
+                <Field label={t('products.nameFr')} id="p-name-fr">
+                  <TextInput id="p-name-fr" value={form.nameFr} onChange={(v) => set('nameFr', v)} maxLength={120} />
+                </Field>
+                {categoryField}
+                <Field label={t('products.sku')} id="p-sku">
+                  <TextInput id="p-sku" value={form.sku} onChange={(v) => set('sku', v)} maxLength={40} />
+                </Field>
+              </div>
 
-          <h4 className="section-title">{t('products.colPrice')}</h4>
-          <div className="form-grid form-grid-3">
-            <Field label={t('products.price')} error={errors.price} required id="p-price" hint={priceLocked ? t('products.priceNeedsRight') : undefined}>
-              <TextInput id="p-price" value={form.price} onChange={(v) => set('price', v)} inputMode="decimal" disabled={priceLocked} invalid={errors.price !== undefined} />
-            </Field>
-            {adv && (
-              <Field label={t('products.wholesale')} error={errors.wholesale} id="p-wholesale">
-                <TextInput id="p-wholesale" value={form.wholesale} onChange={(v) => set('wholesale', v)} inputMode="decimal" disabled={priceLocked} />
-              </Field>
-            )}
-            {(canViewCost || isNew) && (
-              <Field label={t('products.cost')} error={errors.cost} id="p-cost">
-                <TextInput id="p-cost" value={form.cost} onChange={(v) => set('cost', v)} inputMode="decimal" disabled={priceLocked} />
-              </Field>
-            )}
-            {adv && (
-              <Field label={t('products.tax')} error={errors.tax} id="p-tax">
-                <TextInput id="p-tax" value={form.tax} onChange={(v) => set('tax', v)} inputMode="decimal" />
-              </Field>
-            )}
-          </div>
+              <h4 className="section-title">{t('products.colPrice')}</h4>
+              <div className="form-grid">
+                {priceField}
+                {costField}
+                <Field label={t('products.wholesale')} error={errors.wholesale} id="p-wholesale">
+                  <TextInput id="p-wholesale" value={form.wholesale} onChange={(v) => set('wholesale', v)} inputMode="decimal" disabled={priceLocked} />
+                </Field>
+                <Field label={t('products.tax')} error={errors.tax} id="p-tax">
+                  <TextInput id="p-tax" value={form.tax} onChange={(v) => set('tax', v)} inputMode="decimal" />
+                </Field>
+              </div>
+              {marginNote}
 
-          <h4 className="section-title">{t('products.unit')}</h4>
-          <div className="form-grid form-grid-3">
-            <Field label={t('products.unit')} id="p-unit" hint={unitLocked ? t('products.unitLocked') : undefined}>
-              <Select id="p-unit" value={form.unit} options={unitOptions} onChange={(v) => set('unit', v)} disabled={unitLocked} />
-            </Field>
-            {adv && (
-              <>
+              <h4 className="section-title">{t('products.colStock')}</h4>
+              <div className="form-grid form-grid-3">
+                {unitField}
                 <Field label={t('products.unitsPerPack')} error={errors.unitsPerPack} hint={t('products.unitsPerPackHint')} id="p-pack">
                   <TextInput id="p-pack" value={form.unitsPerPack} onChange={(v) => set('unitsPerPack', v)} inputMode="numeric" />
                 </Field>
-                <Field label={t('products.minStock')} error={errors.minStock} id="p-min">
+                <Field label={t('products.minStock')} error={errors.minStock} hint={t('products.minStockHint')} id="p-min">
                   <TextInput id="p-min" value={form.minStock} onChange={(v) => set('minStock', v)} inputMode="decimal" />
                 </Field>
-              </>
-            )}
-          </div>
-          {adv && <div className="row wrap">
-            <label className="row">
-              <input type="checkbox" checked={form.trackStock} onChange={(e) => set('trackStock', e.target.checked)} />
-              {t('products.trackStock')}
-            </label>
-            <label className="row">
-              <input type="checkbox" checked={form.quickPick} onChange={(e) => set('quickPick', e.target.checked)} />
-              {t('products.quickPick')}
-            </label>
-          </div>}
-
-          <h4 className="section-title">{t('products.barcodes')}</h4>
-          {form.barcodes.map((row, i) => (
-            <div className="barcode-row" key={i}>
-              <input
-                className="input mono"
-                dir="ltr"
-                value={row.barcode}
-                placeholder="6130000000012"
-                onChange={(e) => updateBarcode(i, { barcode: e.target.value })}
-                aria-label={t('products.barcodes')}
-              />
-              {adv && (
-                <input
-                  className="input"
-                  dir="ltr"
-                  value={row.pack}
-                  title={t('products.barcodePackHint')}
-                  aria-label={t('products.barcodePack')}
-                  inputMode="decimal"
-                  onChange={(e) => updateBarcode(i, { pack: e.target.value })}
-                />
-              )}
-              <span className="xs muted nowrap">{adv && i === 0 ? t('products.primary') : ''}</span>
-              <Button size="sm" variant="ghost" onClick={() => setForm((f) => ({ ...f, barcodes: f.barcodes.filter((_, j) => j !== i) }))} title={t('products.removeBarcode')}>
-                ✕
-              </Button>
-            </div>
-          ))}
-          {errors.barcodes !== undefined && (
-            <span className="field-error" role="alert">
-              {errors.barcodes}
-            </span>
-          )}
-          <div className="row wrap">
-            {adv && (
-              <Button size="sm" onClick={() => setForm((f) => ({ ...f, barcodes: [...f.barcodes, { barcode: '', pack: '1' }] }))}>
-                + {t('products.addBarcode')}
-              </Button>
-            )}
-            <Button size="sm" variant="ghost" onClick={addGenerated}>
-              {t('products.generateBarcode')}
-            </Button>
-            {adv && <span className="xs muted">{t('products.barcodePackHint')}</span>}
-          </div>
-
-          {isNew && canReceive && form.trackStock && (
-            <>
-              <h4 className="section-title">{t('products.openingTitle')}</h4>
-              <div className="form-grid form-grid-3">
-                <Field label={t('products.openingQty')} error={errors.openingQty} id="p-open">
-                  <TextInput id="p-open" value={form.openingQty} onChange={(v) => set('openingQty', v)} inputMode={fractional ? 'decimal' : 'numeric'} />
-                </Field>
-                {adv && (
-                  <>
-                    <Field label={t('products.openingExpiry')} error={errors.openingExpiry} hint="31/12/2026" id="p-open-exp">
-                      <TextInput id="p-open-exp" value={form.openingExpiry} onChange={(v) => set('openingExpiry', v)} />
-                    </Field>
-                    <Field label={t('products.openingBatch')} id="p-open-batch">
-                      <TextInput id="p-open-batch" value={form.openingBatch} onChange={(v) => set('openingBatch', v)} maxLength={40} />
-                    </Field>
-                  </>
+                {openingFields}
+                {isNew && !noOpening && canReceive && form.trackStock && (
+                  <Field label={t('products.openingBatch')} id="p-open-batch">
+                    <TextInput id="p-open-batch" value={form.openingBatch} onChange={(v) => set('openingBatch', v)} maxLength={40} />
+                  </Field>
                 )}
               </div>
-            </>
-          )}
+              <div className="row wrap">
+                <label className="row">
+                  <input type="checkbox" checked={form.trackStock} onChange={(e) => set('trackStock', e.target.checked)} />
+                  {t('products.trackStock')}
+                </label>
+                <label className="row">
+                  <input type="checkbox" checked={form.quickPick} onChange={(e) => set('quickPick', e.target.checked)} />
+                  {t('products.quickPick')}
+                </label>
+              </div>
 
-          {adv && (
-            <Field label={t('products.note')} id="p-note">
-              <TextInput id="p-note" value={form.note} onChange={(v) => set('note', v)} maxLength={200} />
-            </Field>
+              {!isNew && barcodeBlock}
+
+              <Field label={t('products.note')} id="p-note">
+                <TextInput id="p-note" value={form.note} onChange={(v) => set('note', v)} maxLength={200} />
+              </Field>
+            </>
           )}
           {isNew && (
             <div>
@@ -476,5 +575,9 @@ export function ProductEditor({
         </div>
       )}
     </Modal>
+    {leaving && (
+      <ConfirmModal title={t('app.leaveTitle')} message={t('app.leaveMessage')} confirmLabel={t('app.leave')} danger onConfirm={onClose} onClose={() => setLeaving(false)} />
+    )}
+    </>
   );
 }

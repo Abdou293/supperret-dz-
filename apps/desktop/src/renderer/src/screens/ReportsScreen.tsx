@@ -6,9 +6,11 @@ import { businessDate, type CashReport, type DebtsReport, type ExportCell, type 
 import { tryCall } from '../lib/api.js';
 import { formatDate, formatDateTime, formatInteger, formatMoney, formatQty, type FormatContext } from '../lib/format.js';
 import { useAppStore, useFormatContext, usePermission } from '../store/app.store.js';
-import { Banner, Button, Field, Select, Spinner, Tabs, TextInput } from '../components/ui.jsx';
+import { Banner, Button, Chips, Field, Spinner, Tabs, TextInput } from '../components/ui.jsx';
 
 type Kind = 'sales' | 'products' | 'stock' | 'cash' | 'debts';
+
+const PRESETS = ['today', 'yesterday', 'week', 'month', 'year', 'custom'] as const;
 
 /** What the screen shows and what gets exported is the same table. */
 interface View {
@@ -94,9 +96,7 @@ export function ReportsScreen(): ReactNode {
       <Tabs value={active} options={tabs} onChange={setKind} />
       {needsPeriod && (
         <div className="row wrap" style={{ alignItems: 'flex-end' }}>
-          <Field label={t('reports.period')}>
-            <Select value={preset} onChange={setPreset} options={(['today', 'yesterday', 'week', 'month', 'year', 'custom'] as const).map((p) => ({ value: p, label: t(`reports.preset.${p}`) }))} />
-          </Field>
+          <Chips value={preset as (typeof PRESETS)[number]} onChange={setPreset} options={PRESETS.map((p) => ({ value: p, label: t(`reports.preset.${p}`) }))} />
           {preset === 'custom' && (
             <>
               <Field label={t('reports.from')}><TextInput type="date" value={custom.from} onChange={(v) => v !== '' && setCustom((c) => ({ ...c, from: v }))} /></Field>
@@ -106,6 +106,7 @@ export function ReportsScreen(): ReactNode {
         </div>
       )}
       {error !== null && <Banner tone="danger">{error}</Banner>}
+      {data?.kind === 'sales' && data.key === key && <SalesHeadline r={data.value as SalesReport} />}
       {views.length === 0 && error === null ? <Spinner /> : views.map((v, i) => (
         <div key={i} className="stack-sm">
           <div className="row-between wrap">
@@ -129,6 +130,26 @@ export function ReportsScreen(): ReactNode {
             </div>
           )}
         </div>
+      ))}
+    </div>
+  );
+}
+
+/** The answer first, the table after. */
+function SalesHeadline({ r }: { r: SalesReport }): ReactNode {
+  const { t } = useTranslation();
+  const fmt = useFormatContext();
+  const n = r.totals.invoices;
+  const tiles: [string, string][] = [
+    [t('reports.net'), formatMoney(r.totals.netCentimes, fmt)],
+    ...(r.totals.profitCentimes === null ? [] : [[t('reports.profit'), formatMoney(r.totals.profitCentimes, fmt)] as [string, string]]),
+    [t('reports.invoices'), formatInteger(n, fmt)],
+    [t('reports.average'), n === 0 ? '—' : formatMoney(Math.round(r.totals.grossCentimes / n), fmt)],
+  ];
+  return (
+    <div className="count-grid">
+      {tiles.map(([label, value]) => (
+        <div key={label} className="count-tile"><span className="small muted">{label}</span><strong>{value}</strong></div>
       ))}
     </div>
   );

@@ -51,7 +51,8 @@ async function desktop(): Promise<void> {
     await win.waitForSelector('[data-testid=dash-sales]', { timeout: 30000 });
     const settle = async (): Promise<void> => {
       await win.waitForTimeout(700);
-      await win.evaluate(() => document.querySelectorAll('.toast, [role=status]').forEach((e) => e.remove()));
+      // Hidden, not removed: those nodes belong to React, which fails if they disappear under it.
+      await win.addStyleTag({ content: '.toast, [role=status] { display: none !important; }' });
     };
     const shot = async (name: string): Promise<void> => { await settle(); await win.screenshot({ path: join(out, name) }); };
     const go = async (label: string): Promise<void> => { await win.getByRole('button', { name: label }).first().click(); await settle(); };
@@ -73,7 +74,6 @@ async function desktop(): Promise<void> {
         await win.locator('.modal .btn-primary').first().click();
         await win.waitForTimeout(400);
       }
-      await box.fill('');
     }
     await win.waitForSelector('[data-testid=cart-line]');
     await win.getByRole('button', { name: /التخفيض/ }).last().click();
@@ -98,7 +98,7 @@ async function desktop(): Promise<void> {
     await shot('02-stock.png');
     // 04 reports
     await go('التقارير');
-    await win.locator('select').first().selectOption({ label: 'آخر 7 أيام' }).catch(() => undefined);
+    await win.getByRole('button', { name: 'آخر 7 أيام' }).click();
     await shot('04-reports.png');
     // 05 purchase invoices
     await go('الشراء');

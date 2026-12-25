@@ -54,10 +54,15 @@ describe('receipt html', () => {
     expect(html).not.toContain('<النور>');
     expect(escapeHtml(`<script>"'&`)).toBe('&lt;script&gt;&quot;&#39;&amp;');
   });
+  it('keeps thousands and minus signs in reading order inside Arabic text', () => {
+    const html = buildReceiptHtml(sale({ totalCentimes: 101_175, subtotalCentimes: 106_500, discountCentimes: 5_325 }), store, opts);
+    expect(html).toContain('\u20661 011,75\u2069');
+    expect(html).toContain('\u2066-53,25\u2069');
+  });
   it('shows quantity, totals, payment and change', () => {
     const html = buildReceiptHtml(sale(), store, opts);
     expect(html).toContain('280,00');
-    expect(html).toContain('2 × 140,00');
+    expect(html).toContain('2 × \u2066140,00\u2069');
     expect(html).toContain('20,00'); // change
     expect(html).toContain('وصل 12');
   });

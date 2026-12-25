@@ -25,7 +25,11 @@
     "version": "Version",
     "language": "Langue",
     "arabic": "Arabe",
-    "french": "Français"
+    "french": "Français",
+    "datePlaceholder": "jj/mm/aaaa",
+    "leaveTitle": "Quitter sans enregistrer ?",
+    "leaveMessage": "Ce que vous avez saisi n'est pas encore enregistré et sera perdu.",
+    "leave": "Quitter sans enregistrer"
   },
   "nav": {
     "home": "Accueil",
@@ -133,11 +137,31 @@
     "money": "Argent et stock",
     "stockValue": "Valeur du stock (prix d'achat)",
     "attn": {
-      "stock": "{{count}} alerte(s) de stock (rupture, péremption, bas)",
       "customersOwe": "Les clients vous doivent {{amount}}",
       "weOwe": "Vous devez {{amount}} aux fournisseurs",
       "oldBackup": "Dernière sauvegarde il y a {{days}} jours",
-      "trial": "L'essai se termine dans {{days}} jours"
+      "trial": "L'essai se termine dans {{days}} jours",
+      "expired": "Produits périmés encore en stock : {{count}}",
+      "out": "Produits en rupture : {{count}}",
+      "negative": "Produits en stock négatif (à recompter) : {{count}}",
+      "expiring": "Produits bientôt périmés : {{count}}",
+      "low": "Produits bientôt épuisés : {{count}}"
+    },
+    "see": "Voir",
+    "backupNow": "Sauvegarder",
+    "do": {
+      "purchase": "Entrée de marchandise",
+      "product": "Nouveau produit",
+      "debt": "Encaisser une dette"
+    },
+    "start": {
+      "title": "Pour commencer : 3 étapes",
+      "products": "Ajoutez vos produits",
+      "productsHint": "Scannez le code-barres, tapez le nom et le prix, ou importez un fichier Excel",
+      "printer": "Testez l'imprimante",
+      "printerHint": "Choisissez l'imprimante de tickets et imprimez une page d'essai",
+      "sell": "Commencez à vendre",
+      "sellHint": "Ouvrez la caisse et scannez le premier produit"
     }
   },
   "users": {
@@ -168,7 +192,10 @@
       "name_length": "Le nom doit contenir entre 2 et 40 caractères",
       "name_taken": "Un utilisateur porte déjà ce nom",
       "last_owner": "Il doit rester au moins un propriétaire actif"
-    }
+    },
+    "maxDiscount": "Remise max. : {{percent}} %",
+    "stopConfirm": "{{name}} ne pourra plus se connecter. Vous pourrez réactiver ce compte.",
+    "you": "vous"
   },
   "audit": {
     "title": "Journal des opérations",
@@ -207,8 +234,8 @@
       "stock.stocktake_applied": "Inventaire appliqué",
       "customer.credit_limit_changed": "Plafond de crédit modifié",
       "customer.debt_written_off": "Dette annulée",
-      "shift.opened": "Ouverture de poste",
-      "shift.closed": "Clôture de poste",
+      "shift.opened": "Ouverture de caisse",
+      "shift.closed": "Fermeture de caisse",
       "cash.in": "Entrée d'espèces",
       "cash.out": "Sortie d'espèces",
       "settings.changed": "Réglages modifiés",
@@ -236,6 +263,69 @@
       "purchase.created": "Facture d'achat",
       "backup.restore_staged": "Restauration préparée",
       "report.exported": "Export de rapport"
+    },
+    "f": {
+      "receiptNo": "Ticket n°",
+      "originalReceiptNo": "Ticket d'origine",
+      "discountCentimes": "Remise",
+      "refundCentimes": "Remboursé",
+      "catalogPriceCentimes": "Prix normal",
+      "soldPriceCentimes": "Vendu à",
+      "qtyThousandths": "Quantité",
+      "unitCostCentimes": "Prix d'achat",
+      "batchCode": "Lot",
+      "expiryDate": "Expire le",
+      "balance": "Stock après",
+      "before": "Avant",
+      "after": "Après",
+      "note": "Note",
+      "valueCentimes": "Valeur",
+      "purchaseNo": "Facture n°",
+      "totalCentimes": "Total",
+      "paidCentimes": "Payé",
+      "supplier": "Fournisseur",
+      "countedCashCentimes": "Compté",
+      "expectedCashCentimes": "Attendu",
+      "differenceCentimes": "Écart",
+      "openingCashCentimes": "À l'ouverture",
+      "amountCentimes": "Montant",
+      "method": "Mode",
+      "fromDrawer": "Depuis le tiroir",
+      "priceCentimes": "Prix",
+      "price": "Prix",
+      "wholesale": "Prix de gros",
+      "cost": "Prix d'achat",
+      "barcodes": "Code-barres",
+      "nameAr": "Nom",
+      "nameFr": "Nom français",
+      "name": "Nom",
+      "sku": "Référence",
+      "unitsPerPack": "Unités par carton",
+      "taxBp": "TVA",
+      "minStock": "Stock minimum",
+      "trackStock": "Suivi du stock",
+      "active": "Actif",
+      "stockThousandths": "Stock",
+      "movedProducts": "Produits déplacés",
+      "label": "Inventaire",
+      "adjustedProducts": "Produits corrigés",
+      "unchangedProducts": "Sans écart",
+      "netValueCentimes": "Valeur de l'écart",
+      "fileName": "Fichier",
+      "file": "Fichier",
+      "title": "Rapport",
+      "role": "Rôle",
+      "targetUser": "Utilisateur",
+      "attempts": "Tentatives",
+      "lockedUntil": "Bloqué jusqu'à",
+      "storeName": "Magasin",
+      "addressLine": "Adresse",
+      "phone": "Téléphone",
+      "taxId": "N° fiscal",
+      "receiptFooter": "Bas du ticket",
+      "created": "Ajoutés",
+      "updated": "Mis à jour",
+      "skipped": "Ignorés"
     }
   },
   "settings": {
@@ -249,7 +339,7 @@
     "themeLight": "Clair",
     "themeDark": "Sombre",
     "themeSystem": "Système",
-    "dayStartHour": "Début de la journée comptable",
+    "dayStartHour": "Début de la journée (heure)",
     "cashRounding": "Arrondi des espèces",
     "noRounding": "Sans arrondi",
     "roundTo5": "À 5 DA",
@@ -261,7 +351,18 @@
     "integrityOk": "Base de données saine",
     "integrityProblem": "Problèmes détectés : {{count}}",
     "machineId": "Identifiant machine",
-    "dbPath": "Fichier de base de données"
+    "dbPath": "Fichier de base de données",
+    "tab": {
+      "shop": "Magasin",
+      "printing": "Impression",
+      "backup": "Sauvegarde",
+      "license": "Licence",
+      "advanced": "Avancé"
+    },
+    "storeHint": "Ces informations sont imprimées sur chaque ticket.",
+    "expiryWarningDaysHint": "Combien de jours avant la péremption vous prévenir",
+    "dayStartHourHint": "Si vous vendez après minuit, mettez 4 par exemple",
+    "backupKeepCountHint": "Les plus anciennes sont supprimées automatiquement"
   },
   "license": {
     "trial": "Version d'essai",
@@ -326,6 +427,9 @@
     "syncNow": "Synchroniser"
   },
   "errors": {
+    "screenTitle": "Une erreur est survenue sur cet écran",
+    "screenText": "Vos données sont enregistrées. Appuyez sur le bouton pour revenir.",
+    "screenReload": "Rouvrir le logiciel",
     "unknown": "Une erreur inattendue est survenue",
     "validation": "Données invalides",
     "not_found": "Élément introuvable",
@@ -345,8 +449,8 @@
     "printer_unavailable": "Imprimante indisponible",
     "insufficient_stock": "Stock insuffisant",
     "credit_limit_exceeded": "Plafond de crédit dépassé",
-    "shift_not_open": "Aucun poste ouvert",
-    "shift_already_open": "Un poste est déjà ouvert",
+    "shift_not_open": "Ouvrez d'abord la caisse",
+    "shift_already_open": "La caisse est déjà ouverte",
     "sale_finalized": "Ticket validé : modification impossible",
     "import_failed": "Échec de l'import",
     "backup_failed": "Échec de la sauvegarde",
@@ -399,6 +503,7 @@
     "allCategories": "Toutes les catégories",
     "uncategorised": "Sans catégorie",
     "count": "{{count}} produit(s)",
+    "name": "Nom du produit",
     "colName": "Produit",
     "colBarcode": "Code-barres",
     "colCategory": "Catégorie",
@@ -490,7 +595,16 @@
       "unit_locked": "L'unité ne peut pas changer tant que le stock n'est pas à zéro",
       "untrack_with_stock": "Impossible d'arrêter le suivi : il reste du stock. Remettez d'abord le stock à zéro."
     },
-    "more": "Plus"
+    "more": "Plus",
+    "addWithBarcode": "Ajouter un produit avec le code {{code}}",
+    "alreadyThere": "Ce code-barres appartient déjà à : {{name}}",
+    "andAnother": "Enregistrer et ajouter un autre",
+    "generateHint": "Crée un code interne à imprimer sur étiquette",
+    "marginBad": "Le prix ne couvre pas l'achat",
+    "marginOk": "Gain par unité : {{amount}}",
+    "minStockHint": "Nous vous prévenons quand le stock atteint ce niveau",
+    "noBarcode": "Sans code-barres",
+    "scanHere": "Scannez le code-barres ici"
   },
   "stock": {
     "title": "Stock",
@@ -566,7 +680,10 @@
     "systemReason": {
       "opening": "Stock initial",
       "import": "Import de fichier"
-    }
+    },
+    "shortages": "Liste des manques",
+    "shortagesHint": "Imprimez la liste des produits manquants pour votre fournisseur.",
+    "toBuy": "Quantité à acheter"
   },
   "stocktake": {
     "title": "Inventaire",
@@ -737,8 +854,8 @@
     "amount": "Montant",
     "taxIncluded": "dont TVA",
     "pay": "Payer",
-    "hold": "Mettre en attente",
-    "resumeCart": "Reprendre",
+    "hold": "En attente",
+    "resumeCart": "Paniers",
     "resume": "Reprendre",
     "discard": "Supprimer",
     "cancelSale": "Vider le panier",
@@ -763,7 +880,7 @@
     "change": "Monnaie à rendre",
     "rounded": "Total avant arrondi : {{amount}}",
     "remaining": "Reste : {{amount}}",
-    "creditNeedsCustomer": "Choisissez d'abord un client (F3) pour vendre à crédit",
+    "creditNeedsCustomer": "À qui faites-vous crédit ? Choisissez le client.",
     "creditFor": "La dette sera enregistrée sur : {{name}}",
     "mode": {
       "cash": "Espèces",
@@ -820,10 +937,10 @@
       "nothing_to_return": "Choisissez ce que vous retournez",
       "duplicate_line": "Ligne en double",
       "refund_over_limit": "Remboursement supérieur à votre limite — appelez le propriétaire",
-      "shift_not_open": "Ouvrez d'abord une session de caisse",
-      "shift_other_user": "La session ouverte appartient à un autre caissier",
-      "shift_already_open": "Une session est déjà ouverte",
-      "shift_closed": "La session est fermée",
+      "shift_not_open": "Ouvrez d'abord la caisse",
+      "shift_other_user": "La caisse a été ouverte par un autre caissier et n'est pas encore fermée",
+      "shift_already_open": "La caisse est déjà ouverte",
+      "shift_closed": "La caisse est fermée",
       "bad_receipt": "N° de ticket incorrect",
       "receipt_not_found": "Aucun ticket avec ce numéro",
       "discount_both": "Choisissez un pourcentage ou un montant, pas les deux",
@@ -833,20 +950,29 @@
       "no_payment": "Indiquez le paiement",
       "cash_short": "Montant reçu insuffisant",
       "payment_mismatch": "La somme des paiements ne correspond pas au total"
-    }
+    },
+    "addUnknown": "Ajouter ce produit",
+    "cancelConfirm": "{{count}} article(s) seront retirés du panier. Continuer ?",
+    "creditState": "Doit déjà : {{owes}} · Plafond : {{limit}}",
+    "customerOwes": "Doit : {{amount}}",
+    "emptyTips": "Pour vendre 3 fois le même produit : tapez 3* puis scannez. Les touches + et − changent la dernière quantité.",
+    "exact": "Montant exact",
+    "heldBusy": "Le panier actuel n'est pas vide. Terminez la vente ou mettez-le en attente (F5) avant d'en reprendre un autre.",
+    "pickCustomer": "Choisir un client",
+    "short": "Il manque {{amount}}"
   },
   "shift": {
-    "title": "Session de caisse",
+    "title": "Tiroir-caisse",
     "openTitle": "Ouvrir la caisse",
-    "openHint": "Saisissez le montant présent dans le tiroir avant de vendre.",
-    "openingCash": "Fond de caisse",
-    "open": "Ouvrir la session",
-    "close": "Clôturer la session",
+    "openHint": "Comptez l'argent présent dans le tiroir, saisissez le total, puis commencez à vendre.",
+    "openingCash": "Argent dans le tiroir maintenant",
+    "open": "Ouvrir la caisse et vendre",
+    "close": "Fermer la caisse",
     "countedCash": "Montant compté dans le tiroir",
     "countedHint": "Comptez l'argent du tiroir et saisissez le total",
     "expected": "Attendu dans le tiroir",
     "difference": "Écart",
-    "closedTitle": "Session clôturée",
+    "closedTitle": "Caisse fermée",
     "salesCount": "Nombre de tickets",
     "salesTotal": "Total des ventes",
     "cashSales": "Ventes en espèces",
@@ -868,19 +994,21 @@
     },
     "add": "Nouveau client",
     "empty": "Aucun client",
-    "debtOnly": "Débiteurs seulement",
+    "debtOnly": "Avec dette",
     "limit": "Plafond de crédit",
     "limitHint": "0 = pas de crédit",
     "owes": "Doit",
     "noCredit": "Sans crédit",
     "totalOwed": "Total des dettes : {{amount}}",
-    "collect": "Encaisser un versement",
-    "collectAmount": "Montant encaissé",
+    "collect": "Encaisser",
+    "collectAmount": "Montant payé par le client",
     "method": "Mode de paiement",
     "collected": "Versement enregistré",
     "writeOff": "Abandonner la dette",
     "writeOffAmount": "Montant abandonné",
-    "writtenOff": "Dette abandonnée"
+    "writtenOff": "Dette abandonnée",
+    "everyone": "Tous les clients",
+    "moreActions": "Autres options (plafond, abandon de dette)"
   },
   "validation": {
     "invalid": "Données invalides"
@@ -951,14 +1079,15 @@
     "error": {
       "bad_amount": "Montant invalide",
       "overpay": "Le montant dépasse le solde dû"
-    }
+    },
+    "payAll": "Tout le montant"
   },
   "suppliers": {
     "add": "Nouveau fournisseur",
     "empty": "Aucun fournisseur",
-    "weOwe": "Nous devons",
+    "weOwe": "Nous lui devons",
     "totalOwed": "Total dû aux fournisseurs : {{amount}}",
-    "pay": "Payer le fournisseur",
+    "pay": "Payer",
     "payAmount": "Montant payé",
     "fromDrawer": "Depuis le tiroir-caisse",
     "paid": "Paiement enregistré",
@@ -988,13 +1117,18 @@
       "supplier_required": "Choisissez un fournisseur pour enregistrer le reste en dette",
       "nothing_paid": "Saisissez le montant payé",
       "too_many_lines": "Trop de lignes"
-    }
+    },
+    "addPack": "carton ({{count}})",
+    "howTo": "Scannez les produits de la facture un par un, puis saisissez la quantité et le prix d'achat. Le stock augmente à l'enregistrement.",
+    "intro": "Notez ici toute marchandise qui entre : le stock augmente et le reste dû est noté au fournisseur.",
+    "sellPrice": "Prix de vente",
+    "showBatch": "Afficher le n° de lot"
   },
   "reports": {
     "sales": "Ventes",
     "products": "Produits",
     "stock": "Valeur du stock",
-    "cash": "Caisse et services",
+    "cash": "Caisse",
     "debts": "Dettes",
     "period": "Période",
     "from": "Du",
@@ -1049,7 +1183,8 @@
     "error": {
       "bad_period": "Période invalide",
       "no_pdf": "L'export PDF n'est pas disponible"
-    }
+    },
+    "average": "Ticket moyen"
   },
   "backup": {
     "title": "Sauvegarde",

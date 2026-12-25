@@ -321,7 +321,7 @@ export function StockCardModal({ productId, onClose }: { productId: string; onCl
                     <tr key={m.id}>
                       <td className="small nowrap">{formatDateTime(m.occurredAt, fmt)}</td>
                       <td>{t(`movement.${m.movementType}`)}</td>
-                      <td className={m.qtyThousandths < 0 ? 'num neg' : 'num pos'} dir="ltr">
+                      <td className={m.qtyThousandths < 0 ? 'num neg' : 'num gain'} dir="ltr">
                         {m.qtyThousandths > 0 ? '+' : ''}
                         {formatQty(m.qtyThousandths, unit, fmt)}
                       </td>

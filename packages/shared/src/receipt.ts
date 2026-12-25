@@ -12,6 +12,12 @@ import { barcodeSvg } from './barcode-svg.js';
  * same string serves the on-screen preview.
  */
 
+/**
+ * Isolates a number from the Arabic text around it. Without this, right-to-left layout moves the
+ * thousands group and the minus sign to the other side: 1 011,75 prints as "011,75 1".
+ */
+const ltr = (text: string): string => `\u2066${text}\u2069`;
+
 export const escapeHtml = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
@@ -77,7 +83,7 @@ function dateTime(iso: string, digits: DigitStyle): string {
 
 export function buildReceiptHtml(sale: SaleDetail, store: ReceiptStore, opts: ReceiptOptions): string {
   const { labels: L, digits } = opts;
-  const money = (c: number): string => formatMoney(c, { digits, currency: store.currencyLabel, showCurrency: false, groupSeparator: ' ', decimalSeparator: ',' });
+  const money = (c: number): string => ltr(formatMoney(c, { digits, currency: store.currencyLabel, showCurrency: false, groupSeparator: ' ', decimalSeparator: ',' }));
   const sign = sale.docType === 'sale' ? 1 : -1; // returns print positive amounts under a "return" title
   const m = (c: number): string => money(c * sign);
   const title = sale.docType === 'sale' ? L.receipt : sale.docType === 'return' ? L.returnDoc : L.voidDoc;
@@ -116,7 +122,7 @@ export function buildReceiptHtml(sale: SaleDetail, store: ReceiptStore, opts: Re
   const discount = sale.lineDiscountCentimes + sale.discountCentimes;
   if (discount !== 0) {
     row(L.subtotal, m(sale.subtotalCentimes));
-    row(L.discount, `-${money(Math.abs(discount))}`);
+    row(L.discount, money(-Math.abs(discount)));
   }
   if (sale.roundingCentimes !== 0) row(L.rounding, m(sale.roundingCentimes));
   row(L.total, `${m(sale.totalCentimes)} ${escapeHtml(store.currencyLabel)}`, 'b big');
@@ -156,7 +162,7 @@ export interface LabelOptions {
 
 export function buildLabelsHtml(items: readonly LabelItem[], opts: LabelOptions): string {
   const { widthMm: w, heightMm: h, digits } = opts;
-  const money = (c: number): string => formatMoney(c, { digits, currency: opts.currencyLabel, showCurrency: false, groupSeparator: ' ', decimalSeparator: ',' });
+  const money = (c: number): string => ltr(formatMoney(c, { digits, currency: opts.currencyLabel, showCurrency: false, groupSeparator: ' ', decimalSeparator: ',' }));
   const cells = items
     .map((it) => {
       const svg = it.barcode === null ? '' : barcodeSvg(it.barcode, Math.max(10, Math.round(h * 0.28)));

@@ -25,7 +25,11 @@
     "version": "الإصدار",
     "language": "اللغة",
     "arabic": "العربية",
-    "french": "الفرنسية"
+    "french": "الفرنسية",
+    "datePlaceholder": "يوم/شهر/سنة",
+    "leaveTitle": "الخروج بدون حفظ؟",
+    "leaveMessage": "ما كتبته لم يُحفظ بعد وسيضيع.",
+    "leave": "خروج بدون حفظ"
   },
   "nav": {
     "home": "الرئيسية",
@@ -33,7 +37,7 @@
     "products": "المنتجات",
     "stock": "المخزون",
     "purchases": "الشراء",
-    "customers": "العملاء",
+    "customers": "الزبائن",
     "suppliers": "الموردون",
     "reports": "التقارير",
     "users": "المستخدمون",
@@ -133,11 +137,31 @@
     "money": "الأموال والمخزون",
     "stockValue": "قيمة المخزون (بسعر الشراء)",
     "attn": {
-      "stock": "{{count}} تنبيه في المخزون (نفاد، قرب انتهاء، نقص)",
       "customersOwe": "الزبائن مدينون لك بـ {{amount}}",
       "weOwe": "عليك للموردين {{amount}}",
       "oldBackup": "آخر نسخة احتياطية قبل {{days}} أيام",
-      "trial": "تنتهي الفترة التجريبية بعد {{days}} يومًا"
+      "trial": "تنتهي الفترة التجريبية بعد {{days}} يومًا",
+      "expired": "سلع منتهية الصلاحية ما زالت في المخزون: {{count}}",
+      "out": "سلع نفدت: {{count}}",
+      "negative": "سلع كميتها أقل من الصفر (تحتاج عدًّا): {{count}}",
+      "expiring": "سلع تنتهي صلاحيتها قريبًا: {{count}}",
+      "low": "سلع أوشكت على النفاد: {{count}}"
+    },
+    "see": "عرض",
+    "backupNow": "نسخ الآن",
+    "do": {
+      "purchase": "دخول سلعة",
+      "product": "منتج جديد",
+      "debt": "تسديد دين زبون"
+    },
+    "start": {
+      "title": "لنبدأ: 3 خطوات",
+      "products": "أضف سلعتك",
+      "productsHint": "امسح الباركود واكتب الاسم والسعر، أو استورد ملف Excel",
+      "printer": "جرّب الطابعة",
+      "printerHint": "اختر طابعة الوصل واطبع صفحة تجربة",
+      "sell": "ابدأ البيع",
+      "sellHint": "افتح الصندوق وامسح أول منتج"
     }
   },
   "users": {
@@ -168,7 +192,10 @@
       "name_length": "الاسم يجب أن يكون بين حرفين و40 حرفًا",
       "name_taken": "يوجد مستخدم بهذا الاسم",
       "last_owner": "يجب أن يبقى مالك واحد مفعّل على الأقل"
-    }
+    },
+    "maxDiscount": "أقصى تخفيض: {{percent}}%",
+    "stopConfirm": "لن يستطيع {{name}} الدخول إلى البرنامج. يمكنك تفعيله لاحقًا.",
+    "you": "أنت"
   },
   "audit": {
     "title": "سجل العمليات",
@@ -199,7 +226,7 @@
       "sale.discount": "تخفيض",
       "sale.price_override": "تغيير سعر عند البيع",
       "sale.expired_item": "بيع منتج منتهي الصلاحية",
-      "drawer.opened": "فتح الصندوق",
+      "drawer.opened": "فتح درج النقود",
       "product.price_changed": "تغيير سعر",
       "product.deleted": "حذف منتج",
       "stock.adjusted": "تسوية مخزون",
@@ -207,8 +234,8 @@
       "stock.stocktake_applied": "تطبيق جرد",
       "customer.credit_limit_changed": "تغيير سقف الكريدي",
       "customer.debt_written_off": "إسقاط دين",
-      "shift.opened": "فتح وردية",
-      "shift.closed": "غلق وردية",
+      "shift.opened": "فتح الصندوق",
+      "shift.closed": "إغلاق الصندوق",
       "cash.in": "إدخال نقد",
       "cash.out": "إخراج نقد",
       "settings.changed": "تغيير الإعدادات",
@@ -236,6 +263,69 @@
       "purchase.created": "فاتورة شراء",
       "backup.restore_staged": "تجهيز استرجاع نسخة",
       "report.exported": "تصدير تقرير"
+    },
+    "f": {
+      "receiptNo": "وصل رقم",
+      "originalReceiptNo": "الوصل الأصلي",
+      "discountCentimes": "التخفيض",
+      "refundCentimes": "المبلغ المُرجع",
+      "catalogPriceCentimes": "السعر العادي",
+      "soldPriceCentimes": "بيع بـ",
+      "qtyThousandths": "الكمية",
+      "unitCostCentimes": "سعر الشراء",
+      "batchCode": "الدفعة",
+      "expiryDate": "تنتهي في",
+      "balance": "المخزون بعدها",
+      "before": "قبل",
+      "after": "بعد",
+      "note": "ملاحظة",
+      "valueCentimes": "القيمة",
+      "purchaseNo": "فاتورة رقم",
+      "totalCentimes": "المجموع",
+      "paidCentimes": "المدفوع",
+      "supplier": "المورد",
+      "countedCashCentimes": "المعدود",
+      "expectedCashCentimes": "المفروض",
+      "differenceCentimes": "الفرق",
+      "openingCashCentimes": "عند الفتح",
+      "amountCentimes": "المبلغ",
+      "method": "الطريقة",
+      "fromDrawer": "من الدرج",
+      "priceCentimes": "السعر",
+      "price": "السعر",
+      "wholesale": "سعر الجملة",
+      "cost": "سعر الشراء",
+      "barcodes": "الباركود",
+      "nameAr": "الاسم",
+      "nameFr": "الاسم بالفرنسية",
+      "name": "الاسم",
+      "sku": "الرمز",
+      "unitsPerPack": "القطع في العلبة",
+      "taxBp": "الرسم",
+      "minStock": "الحد الأدنى",
+      "trackStock": "تتبع المخزون",
+      "active": "مفعّل",
+      "stockThousandths": "المخزون",
+      "movedProducts": "منتجات نُقلت",
+      "label": "الجرد",
+      "adjustedProducts": "منتجات عُدّلت",
+      "unchangedProducts": "بدون فرق",
+      "netValueCentimes": "قيمة الفرق",
+      "fileName": "الملف",
+      "file": "الملف",
+      "title": "التقرير",
+      "role": "الصفة",
+      "targetUser": "المستخدم",
+      "attempts": "عدد المحاولات",
+      "lockedUntil": "موقوف حتى",
+      "storeName": "المحل",
+      "addressLine": "العنوان",
+      "phone": "الهاتف",
+      "taxId": "الرقم الجبائي",
+      "receiptFooter": "أسفل الوصل",
+      "created": "أُضيفت",
+      "updated": "حُدّثت",
+      "skipped": "تُركت"
     }
   },
   "settings": {
@@ -249,7 +339,7 @@
     "themeLight": "فاتح",
     "themeDark": "داكن",
     "themeSystem": "حسب النظام",
-    "dayStartHour": "بداية اليوم المحاسبي",
+    "dayStartHour": "متى يبدأ يوم العمل؟ (الساعة)",
     "cashRounding": "تقريب النقد",
     "noRounding": "بدون تقريب",
     "roundTo5": "إلى 5 دج",
@@ -261,7 +351,18 @@
     "integrityOk": "قاعدة البيانات سليمة",
     "integrityProblem": "توجد مشاكل: {{count}}",
     "machineId": "معرّف الجهاز",
-    "dbPath": "ملف قاعدة البيانات"
+    "dbPath": "ملف قاعدة البيانات",
+    "tab": {
+      "shop": "المحل",
+      "printing": "الطباعة",
+      "backup": "النسخ الاحتياطي",
+      "license": "الترخيص",
+      "advanced": "متقدم"
+    },
+    "storeHint": "هذه المعلومات تُطبع على كل وصل.",
+    "expiryWarningDaysHint": "كم يومًا قبل الانتهاء ننبهك",
+    "dayStartHourHint": "إذا كنت تبيع بعد منتصف الليل اكتب 4 مثلًا",
+    "backupKeepCountHint": "النسخ الأقدم تُحذف تلقائيًا"
   },
   "license": {
     "trial": "نسخة تجريبية",
@@ -326,6 +427,9 @@
     "syncNow": "مزامنة الآن"
   },
   "errors": {
+    "screenTitle": "حدث خطأ في هذه الشاشة",
+    "screenText": "بياناتك محفوظة. اضغط الزر للرجوع إلى البرنامج.",
+    "screenReload": "إعادة فتح البرنامج",
     "unknown": "حدث خطأ غير متوقع",
     "validation": "البيانات غير صحيحة",
     "not_found": "العنصر غير موجود",
@@ -345,8 +449,8 @@
     "printer_unavailable": "الطابعة غير متوفرة",
     "insufficient_stock": "الكمية غير كافية في المخزون",
     "credit_limit_exceeded": "تجاوز سقف الكريدي",
-    "shift_not_open": "لا توجد وردية مفتوحة",
-    "shift_already_open": "توجد وردية مفتوحة",
+    "shift_not_open": "افتح الصندوق أولاً",
+    "shift_already_open": "الصندوق مفتوح بالفعل",
     "sale_finalized": "الفاتورة مؤكدة ولا يمكن تعديلها",
     "import_failed": "فشل الاستيراد",
     "backup_failed": "فشل النسخ الاحتياطي",
@@ -399,6 +503,7 @@
     "allCategories": "كل الأصناف",
     "uncategorised": "بدون صنف",
     "count": "{{count}} منتج",
+    "name": "اسم المنتج",
     "colName": "المنتج",
     "colBarcode": "الباركود",
     "colCategory": "الصنف",
@@ -490,7 +595,16 @@
       "unit_locked": "لا يمكن تغيير الوحدة والمخزون ليس صفرًا",
       "untrack_with_stock": "لا يمكن إيقاف تتبّع المخزون وفي المحل كمية. صفّر المخزون أولاً."
     },
-    "more": "المزيد"
+    "more": "المزيد",
+    "addWithBarcode": "إضافة منتج بالباركود {{code}}",
+    "alreadyThere": "هذا الباركود مسجل من قبل للمنتج: {{name}}",
+    "andAnother": "حفظ وإضافة آخر",
+    "generateHint": "يُنشئ باركود داخليًا تطبعه كملصق",
+    "marginBad": "السعر لا يغطي سعر الشراء",
+    "marginOk": "ربحك في الوحدة: {{amount}}",
+    "minStockHint": "ننبهك عندما تصل الكمية إلى هذا الحد",
+    "noBarcode": "ليس له باركود",
+    "scanHere": "امسح الباركود هنا"
   },
   "stock": {
     "title": "المخزون",
@@ -566,7 +680,10 @@
     "systemReason": {
       "opening": "رصيد افتتاحي",
       "import": "استيراد من ملف"
-    }
+    },
+    "shortages": "قائمة النواقص",
+    "shortagesHint": "اطبع قائمة السلع الناقصة وخذها معك إلى المورد.",
+    "toBuy": "الكمية المطلوبة"
   },
   "stocktake": {
     "title": "الجرد",
@@ -737,11 +854,11 @@
     "amount": "المبلغ",
     "taxIncluded": "منها رسم (TVA)",
     "pay": "الدفع",
-    "hold": "تعليق",
-    "resumeCart": "استرجاع",
+    "hold": "تعليق السلة",
+    "resumeCart": "المعلّقة",
     "resume": "استرجاع",
     "discard": "حذف",
-    "cancelSale": "إلغاء السلة",
+    "cancelSale": "إفراغ السلة",
     "returns": "إرجاع / إلغاء",
     "remove": "حذف السطر",
     "changePrice": "تغيير السعر",
@@ -763,7 +880,7 @@
     "change": "الباقي للزبون",
     "rounded": "المجموع قبل التقريب: {{amount}}",
     "remaining": "المتبقي: {{amount}}",
-    "creditNeedsCustomer": "اختر زبونًا أولاً (F3) لبيع بالكريدي",
+    "creditNeedsCustomer": "لمن هذا الكريدي؟ اختر الزبون.",
     "creditFor": "سيُسجَّل الدين على: {{name}}",
     "mode": {
       "cash": "نقدًا",
@@ -820,10 +937,10 @@
       "nothing_to_return": "اختر ما تريد إرجاعه",
       "duplicate_line": "سطر مكرر",
       "refund_over_limit": "مبلغ الإرجاع أكبر من المسموح لك — اطلب المالك",
-      "shift_not_open": "افتح وردية أولاً",
-      "shift_other_user": "الوردية المفتوحة تخص كاشيرًا آخر",
-      "shift_already_open": "توجد وردية مفتوحة بالفعل",
-      "shift_closed": "الوردية مغلقة",
+      "shift_not_open": "افتح الصندوق أولاً",
+      "shift_other_user": "الصندوق فتحه كاشير آخر ولم يُغلقه بعد",
+      "shift_already_open": "الصندوق مفتوح بالفعل",
+      "shift_closed": "الصندوق مغلق",
       "bad_receipt": "رقم الوصل غير صحيح",
       "receipt_not_found": "لا يوجد وصل بهذا الرقم",
       "discount_both": "اختر نسبة أو مبلغًا، لا الاثنين",
@@ -833,20 +950,29 @@
       "no_payment": "أدخل طريقة الدفع",
       "cash_short": "المبلغ المستلم أقل من المطلوب",
       "payment_mismatch": "مجموع الدفعات لا يساوي المبلغ المطلوب"
-    }
+    },
+    "addUnknown": "إضافة هذا المنتج",
+    "cancelConfirm": "سيُحذف {{count}} صنف من السلة. متأكد؟",
+    "creditState": "عليه الآن: {{owes}} · سقف الكريدي: {{limit}}",
+    "customerOwes": "عليه: {{amount}}",
+    "emptyTips": "لبيع 3 قطع من نفس المنتج: اكتب 3* ثم امسح. مفتاحا + و − يغيّران آخر كمية.",
+    "exact": "المبلغ بالضبط",
+    "heldBusy": "السلة الحالية ليست فارغة. أكمل البيع أو علّقها (F5) قبل استرجاع سلة أخرى.",
+    "pickCustomer": "اختيار زبون",
+    "short": "ينقص {{amount}}"
   },
   "shift": {
-    "title": "الوردية",
-    "openTitle": "فتح وردية",
-    "openHint": "أدخل المبلغ الموجود في الصندوق الآن قبل بدء البيع.",
-    "openingCash": "مبلغ بداية الوردية",
-    "open": "فتح الوردية",
-    "close": "إغلاق الوردية",
+    "title": "الصندوق",
+    "openTitle": "فتح الصندوق",
+    "openHint": "عُدّ النقود الموجودة في الدرج الآن واكتب المجموع، ثم ابدأ البيع.",
+    "openingCash": "النقود الموجودة في الدرج الآن",
+    "open": "فتح الصندوق وبدء البيع",
+    "close": "إغلاق الصندوق",
     "countedCash": "المبلغ الموجود فعليًا في الصندوق",
     "countedHint": "عدّ النقود في الدرج وأدخل المجموع",
     "expected": "المفروض في الصندوق",
     "difference": "الفرق",
-    "closedTitle": "تم إغلاق الوردية",
+    "closedTitle": "تم إغلاق الصندوق",
     "salesCount": "عدد الفواتير",
     "salesTotal": "مجموع المبيعات",
     "cashSales": "مبيعات نقدية",
@@ -868,19 +994,21 @@
     },
     "add": "زبون جديد",
     "empty": "لا يوجد زبائن",
-    "debtOnly": "المدينون فقط",
+    "debtOnly": "عليهم ديون",
     "limit": "سقف الكريدي",
     "limitHint": "0 = بدون كريدي",
     "owes": "عليه",
     "noCredit": "بدون كريدي",
     "totalOwed": "مجموع الديون: {{amount}}",
-    "collect": "تحصيل دفعة",
-    "collectAmount": "المبلغ المحصَّل",
+    "collect": "تسديد",
+    "collectAmount": "المبلغ الذي دفعه الزبون",
     "method": "طريقة الدفع",
     "collected": "تم تسجيل الدفعة",
-    "writeOff": "شطب دين",
-    "writeOffAmount": "مبلغ الشطب",
-    "writtenOff": "تم شطب الدين"
+    "writeOff": "إسقاط دين",
+    "writeOffAmount": "المبلغ الذي تتنازل عنه",
+    "writtenOff": "تم إسقاط الدين",
+    "everyone": "كل الزبائن",
+    "moreActions": "خيارات أخرى (سقف الكريدي، إسقاط دين)"
   },
   "validation": {
     "invalid": "بيانات غير صحيحة"
@@ -951,14 +1079,15 @@
     "error": {
       "bad_amount": "المبلغ غير صحيح",
       "overpay": "المبلغ أكبر من الرصيد المستحق"
-    }
+    },
+    "payAll": "المبلغ كله"
   },
   "suppliers": {
     "add": "مورد جديد",
     "empty": "لا يوجد موردون",
-    "weOwe": "علينا",
+    "weOwe": "نحن مدينون له بـ",
     "totalOwed": "مجموع المستحق للموردين: {{amount}}",
-    "pay": "تسديد للمورد",
+    "pay": "تسديد",
     "payAmount": "المبلغ المسدَّد",
     "fromDrawer": "من درج النقود",
     "paid": "تم تسجيل التسديد",
@@ -988,13 +1117,18 @@
       "supplier_required": "اختر المورد لتسجيل الباقي دينًا عليك",
       "nothing_paid": "أدخل المبلغ المدفوع",
       "too_many_lines": "عدد الأسطر كبير جدًا"
-    }
+    },
+    "addPack": "علبة ({{count}})",
+    "howTo": "امسح منتجات الفاتورة واحدًا بعد الآخر، ثم اكتب الكمية وسعر الشراء. المخزون يزيد تلقائيًا عند الحفظ.",
+    "intro": "سجّل هنا كل سلعة تدخل المحل: المخزون يزيد، والباقي يُحسب دينًا للمورد.",
+    "sellPrice": "سعر البيع",
+    "showBatch": "إظهار رقم الدفعة"
   },
   "reports": {
     "sales": "المبيعات",
     "products": "المنتجات",
     "stock": "قيمة المخزون",
-    "cash": "الصندوق والورديات",
+    "cash": "الصندوق",
     "debts": "الديون",
     "period": "الفترة",
     "from": "من",
@@ -1044,12 +1178,13 @@
     "difference": "الفرق",
     "name": "الاسم",
     "phone": "الهاتف",
-    "customerDebts": "ديون الزبائن علينا",
-    "supplierDebts": "ديون الموردين علينا",
+    "customerDebts": "ديون الزبائن لنا",
+    "supplierDebts": "ديون علينا للموردين",
     "error": {
       "bad_period": "الفترة غير صحيحة",
       "no_pdf": "تصدير PDF غير متاح"
-    }
+    },
+    "average": "متوسط الفاتورة"
   },
   "backup": {
     "title": "النسخ الاحتياطي",

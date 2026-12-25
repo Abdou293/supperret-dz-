@@ -214,6 +214,9 @@ export function Badge({
   return <span className={cls}>{children}</span>;
 }
 
+/** Open dialogs, oldest first. */
+const openModals: symbol[] = [];
+
 export function Modal({
   title,
   children,
@@ -227,22 +230,35 @@ export function Modal({
   footer?: ReactNode;
   size?: 'md' | 'lg' | 'xl';
 }): ReactNode {
+  const { t } = useTranslation();
+  // Only the dialog on top reacts to Escape: closing a preview must not close the form underneath.
+  const [self] = useState(() => Symbol('modal'));
+  useEffect(() => {
+    openModals.push(self);
+    return () => {
+      openModals.splice(openModals.indexOf(self), 1);
+    };
+  }, [self]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && openModals[openModals.length - 1] === self) onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [onClose, self]);
 
+  // A click outside does NOT close: one stray touch must never throw away a half-typed invoice.
   return (
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="modal-backdrop">
       <div className={size === 'md' ? 'modal' : `modal modal-${size}`} role="dialog" aria-modal="true" aria-label={title}>
-        <div className="card-header">
+        <div className="card-header modal-header">
           <h3>{title}</h3>
+          <button type="button" className="modal-x" title={t('app.close')} onClick={onClose}>
+            ✕
+          </button>
         </div>
         {children}
-        {footer !== undefined && <div className="row" style={{ marginBlockStart: 'var(--s-5)', justifyContent: 'flex-end' }}>{footer}</div>}
+        {footer !== undefined && <div className="modal-footer">{footer}</div>}
       </div>
     </div>
   );
@@ -448,6 +464,19 @@ export function ActionMenu({
           </div>,
           document.body,
         )}
+    </div>
+  );
+}
+
+/** A row of choices where exactly one is on: faster than a dropdown when there are only a few. */
+export function Chips<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (value: T) => void }): ReactNode {
+  return (
+    <div className="chips" role="group">
+      {options.map((o) => (
+        <button key={o.value} type="button" className="chip" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>
+          {o.label}
+        </button>
+      ))}
     </div>
   );
 }

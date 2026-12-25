@@ -7,8 +7,11 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AppSettings, Language, PaperWidth, ThemeMode } from '@grocerypos/shared';
 import { tryCall } from '../lib/api.js';
-import { useAppStore, usePermission } from '../store/app.store.js';
+import { initialFocus, useAppStore, usePermission } from '../store/app.store.js';
 import { Badge, Banner, Button, Card, Field, Select, TextInput } from '../components/ui.jsx';
+
+const TABS = ['shop', 'printing', 'backup', 'license', 'advanced'] as const;
+type Tab = (typeof TABS)[number];
 
 /**
  * Settings.
@@ -31,6 +34,7 @@ export function SettingsScreen(): ReactNode {
   const session = useAppStore((s) => s.session);
 
   const canEdit = session?.permissions.includes('settings.edit') === true;
+  const [tab, setTab] = useState<Tab>(() => TABS.find((x) => x === initialFocus()) ?? 'shop');
   const [integrity, setIntegrity] = useState<string | null>(null);
 
   const patch = async (change: Partial<AppSettings>): Promise<void> => {
@@ -49,6 +53,16 @@ export function SettingsScreen(): ReactNode {
 
       {!canEdit && <Banner tone="warn">{t('errors.permission_denied')}</Banner>}
 
+      <div className="tabs" role="tablist">
+        {TABS.filter((x) => x !== 'backup' || canBackup).map((x) => (
+          <button key={x} type="button" role="tab" className="tab" aria-selected={tab === x} onClick={() => setTab(x)}>
+            {t(`settings.tab.${x}`)}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'shop' && (
+        <>
       <Card title={t('settings.display')}>
         <div className="row wrap" style={{ alignItems: 'flex-start', gap: 'var(--s-5)' }}>
           <div style={{ minWidth: 200 }}>
@@ -96,22 +110,14 @@ export function SettingsScreen(): ReactNode {
           </div>
         </div>
       </Card>
-
-      <Card title={t('settings.printing')}>
+      <StoreCard key={store?.name} canEdit={canEdit} />
+      <Card title={t('settings.general')}>
         <div className="row wrap" style={{ alignItems: 'flex-start', gap: 'var(--s-5)' }}>
-          <div style={{ minWidth: 200 }}>
-            <Field label={t('firstRun.step3.paperWidth')} id="paper">
-              <Select<PaperWidth>
-                id="paper"
-                value={settings.paperWidth}
-                disabled={!canEdit}
-                onChange={(paperWidth) => void patch({ paperWidth })}
-                options={[
-                  { value: 80, label: t('firstRun.step3.paper80') },
-                  { value: 58, label: t('firstRun.step3.paper58') },
-                ]}
-              />
-            </Field>
+          <div style={{ width: 210 }}>
+            <NumberSetting id="expiry" label={t('settings.expiryWarningDays')} hint={t('settings.expiryWarningDaysHint')} min={1} max={365} value={settings.expiryWarningDays} disabled={!canEdit} onSave={(n) => void patch({ expiryWarningDays: n })} />
+          </div>
+          <div style={{ width: 210 }}>
+            <NumberSetting id="dayStart" label={t('settings.dayStartHour')} hint={t('settings.dayStartHourHint')} min={0} max={23} value={settings.dayStartHour} disabled={!canEdit} onSave={(n) => void patch({ dayStartHour: n })} />
           </div>
           <div style={{ minWidth: 240 }}>
             <Field label={t('settings.cashRounding')} id="rounding">
@@ -128,78 +134,50 @@ export function SettingsScreen(): ReactNode {
             </Field>
           </div>
         </div>
-        <PrinterSettings canEdit={canEdit} />
       </Card>
+        </>
+      )}
 
-      <Card title={t('settings.general')}>
+      {tab === 'printing' && (
+      <Card title={t('settings.printing')}>
         <div className="row wrap" style={{ alignItems: 'flex-start', gap: 'var(--s-5)' }}>
-          <div style={{ width: 190 }}>
-            <Field label={t('settings.dayStartHour')} id="dayStart">
-              <TextInput
-                id="dayStart"
-                type="number"
-                inputMode="numeric"
-                value={String(settings.dayStartHour)}
+          <div style={{ minWidth: 200 }}>
+            <Field label={t('firstRun.step3.paperWidth')} id="paper">
+              <Select<PaperWidth>
+                id="paper"
+                value={settings.paperWidth}
                 disabled={!canEdit}
-                onChange={(v) => {
-                  const n = Number.parseInt(v, 10);
-                  if (Number.isInteger(n) && n >= 0 && n <= 23) void patch({ dayStartHour: n });
-                }}
-              />
-            </Field>
-          </div>
-          <div style={{ width: 190 }}>
-            <Field label={t('settings.expiryWarningDays')} id="expiry">
-              <TextInput
-                id="expiry"
-                type="number"
-                inputMode="numeric"
-                value={String(settings.expiryWarningDays)}
-                disabled={!canEdit}
-                onChange={(v) => {
-                  const n = Number.parseInt(v, 10);
-                  if (Number.isInteger(n) && n >= 1 && n <= 365) void patch({ expiryWarningDays: n });
-                }}
-              />
-            </Field>
-          </div>
-          <div style={{ width: 190 }}>
-            <Field label={t('settings.backupKeepCount')} id="backups">
-              <TextInput
-                id="backups"
-                type="number"
-                inputMode="numeric"
-                value={String(settings.backupKeepCount)}
-                disabled={!canEdit}
-                onChange={(v) => {
-                  const n = Number.parseInt(v, 10);
-                  if (Number.isInteger(n) && n >= 1 && n <= 365) void patch({ backupKeepCount: n });
-                }}
+                onChange={(paperWidth) => void patch({ paperWidth })}
+                options={[
+                  { value: 80, label: t('firstRun.step3.paper80') },
+                  { value: 58, label: t('firstRun.step3.paper58') },
+                ]}
               />
             </Field>
           </div>
         </div>
+        <PrinterSettings canEdit={canEdit} />
       </Card>
+      )}
 
-      <Card title={t('settings.store')}>
-        <table className="table">
-          <tbody>
-            <tr>
-              <td>{t('firstRun.step1.storeName')}</td>
-              <td><strong>{store?.name ?? '—'}</strong></td>
-            </tr>
-            <tr>
-              <td>{t('firstRun.step1.phone')}</td>
-              <td>{store?.phone ?? '—'}</td>
-            </tr>
-            <tr>
-              <td>{t('firstRun.step1.address')}</td>
-              <td>{store?.addressLine ?? '—'}</td>
-            </tr>
-          </tbody>
-        </table>
-      </Card>
+      {tab === 'backup' && canBackup && (
+        <>
+          <BackupPanel />
+          <Card>
+          <div style={{ width: 210 }}>
+            <NumberSetting id="backups" label={t('settings.backupKeepCount')} hint={t('settings.backupKeepCountHint')} min={1} max={365} value={settings.backupKeepCount} disabled={!canEdit} onSave={(n) => void patch({ backupKeepCount: n })} />
+          </div>
+          </Card>
+        </>
+      )}
 
+      {tab === 'license' && <LicensePanel />}
+
+      {tab === 'advanced' && (
+        <>
+          <DemoPanel />
+          <SyncPanel />
+          <MaintenancePanel />
       <Card title={t('settings.data')}>
         <table className="table">
           <tbody>
@@ -257,11 +235,8 @@ export function SettingsScreen(): ReactNode {
           {integrity !== null && <Badge tone={integrity === t('settings.integrityOk') ? 'ok' : 'danger'}>{integrity}</Badge>}
         </div>
       </Card>
-      <LicensePanel />
-      <SyncPanel />
-      <MaintenancePanel />
-      <DemoPanel />
-      {canBackup && <BackupPanel />}
+        </>
+      )}
     </div>
   );
 }
@@ -319,5 +294,64 @@ function PrinterSettings({ canEdit }: { canEdit: boolean }): ReactNode {
       </label>
       <p className="small muted">{t('print.drawerHelp')}</p>
     </div>
+  );
+}
+
+/** A number that is saved when the owner leaves the box or presses Enter — not at every digit typed. */
+function NumberSetting({ id, label, hint, value, min, max, disabled, onSave }: { id: string; label: string; hint: string; value: number; min: number; max: number; disabled: boolean; onSave: (n: number) => void }): ReactNode {
+  const [text, setText] = useState(String(value));
+  const commit = (): void => {
+    const n = Number(text);
+    if (!Number.isInteger(n) || text.trim() === '' || n < min || n > max) setText(String(value));
+    else if (n !== value) onSave(n);
+  };
+  return (
+    <Field label={label} id={id} hint={hint}>
+      <form onSubmit={(e) => { e.preventDefault(); commit(); }} onBlur={commit}>
+        <TextInput id={id} type="number" inputMode="numeric" value={text} disabled={disabled} onChange={setText} />
+      </form>
+    </Field>
+  );
+}
+
+/** The shop's identity, as printed on every receipt. */
+function StoreCard({ canEdit }: { canEdit: boolean }): ReactNode {
+  const { t } = useTranslation();
+  const store = useAppStore((s) => s.store);
+  const toast = useAppStore((s) => s.toast);
+  const [form, setForm] = useState({
+    name: store?.name ?? '',
+    phone: store?.phone ?? '',
+    addressLine: store?.addressLine ?? '',
+    taxId: store?.taxId ?? '',
+    receiptFooter: store?.receiptFooter ?? '',
+  });
+  const [dirty, setDirty] = useState(false);
+  const set = (key: keyof typeof form) => (v: string): void => {
+    setForm((f) => ({ ...f, [key]: v }));
+    setDirty(true);
+  };
+  const save = async (): Promise<void> => {
+    const r = await tryCall('store:update', form);
+    if (r.ok) {
+      useAppStore.setState({ store: r.data });
+      setDirty(false);
+      toast('ok', t('app.saved'));
+    } else toast('error', t(r.error.messageKey));
+  };
+  return (
+    <Card title={t('settings.store')}>
+      <form className="stack" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+        <p className="small muted">{t('settings.storeHint')}</p>
+        <div className="form-grid">
+          <Field label={t('firstRun.step1.storeName')} id="s-name"><TextInput id="s-name" value={form.name} onChange={set('name')} disabled={!canEdit} maxLength={60} /></Field>
+          <Field label={t('firstRun.step1.phone')} id="s-phone"><TextInput id="s-phone" value={form.phone} onChange={set('phone')} disabled={!canEdit} maxLength={30} /></Field>
+          <Field label={t('firstRun.step1.address')} id="s-address"><TextInput id="s-address" value={form.addressLine} onChange={set('addressLine')} disabled={!canEdit} maxLength={120} /></Field>
+          <Field label={t('firstRun.step1.taxId')} id="s-tax"><TextInput id="s-tax" value={form.taxId} onChange={set('taxId')} disabled={!canEdit} maxLength={40} /></Field>
+          <Field label={t('firstRun.step1.receiptFooter')} id="s-footer"><TextInput id="s-footer" value={form.receiptFooter} onChange={set('receiptFooter')} disabled={!canEdit} maxLength={120} placeholder={t('firstRun.step1.receiptFooterPlaceholder')} /></Field>
+        </div>
+        {canEdit && <div><Button type="submit" variant="primary" disabled={!dirty}>{t('app.save')}</Button></div>}
+      </form>
+    </Card>
   );
 }

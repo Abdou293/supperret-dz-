@@ -104,7 +104,7 @@ try {
   await win.selectOption('#newRole', 'cashier');
   await win.fill('#newPin', '2468');
   await win.screenshot({ path: join(shots, '08-add-user.png') });
-  await win.locator('.modal').getByRole('button', { name: 'حفظ' }).click();
+  await win.locator('.modal').getByRole('button', { name: 'حفظ', exact: true }).click();
   await win.waitForSelector('.modal', { state: 'detached', timeout: 10000 });
   const rows = await win.locator('table.table tbody tr').count();
   if (rows !== 2) fail(`expected 2 users after adding a cashier, got ${rows}`);
@@ -142,7 +142,7 @@ try {
   await win.fill('#p-open', '24');
   await win.fill('#p-open-exp', '31/12/2030');
   await win.screenshot({ path: join(shots, '11-product-editor.png') });
-  await win.locator('.modal').getByRole('button', { name: 'حفظ' }).click();
+  await win.locator('.modal').getByRole('button', { name: 'حفظ', exact: true }).click();
   await win.waitForSelector('.modal', { state: 'detached', timeout: 10000 });
   await win.waitForSelector('table.table tbody tr');
   const firstRow = win.locator('table.table tbody tr').first();
@@ -153,12 +153,14 @@ try {
   await win.fill('#p-name-ar', 'منتج مكرر');
   await win.fill('#p-price', '10');
   await win.locator('.barcode-row input').first().fill('6130000000012');
-  await win.locator('.modal').getByRole('button', { name: 'حفظ' }).click();
+  await win.locator('.modal').getByRole('button', { name: 'حفظ', exact: true }).click();
   await win.waitForSelector('.modal .banner-danger', { timeout: 10000 });
   const dup = await win.locator('.modal .banner-danger').innerText();
   if (!dup.includes('الباركود')) fail(`expected Arabic duplicate-barcode message, got "${dup}"`);
   await win.screenshot({ path: join(shots, '12-duplicate-barcode.png') });
   await win.locator('.modal').getByRole('button', { name: 'إلغاء' }).click();
+  await win.getByRole('button', { name: 'خروج بدون حفظ' }).click(); // typed data is never dropped without asking
+  await win.waitForSelector('.modal', { state: 'detached' });
 
   // Search (Arabic, with and without the definite article), then a miss.
   await win.fill('input[type=search]', 'الحليب');
@@ -177,7 +179,8 @@ try {
   await win.waitForFunction(() => document.querySelector('table.table tbody tr')?.textContent?.includes('20'));
 
   // Stock card shows the opening count and the correction.
-  await win.locator('table.table tbody tr').first().getByRole('button', { name: 'بطاقة المخزون' }).click();
+  await win.locator('table.table tbody tr').first().getByRole('button', { name: 'المزيد' }).click();
+  await win.getByRole('menuitem', { name: 'بطاقة المخزون' }).click();
   await win.waitForSelector('.modal table.table');
   const card = await win.locator('.modal').innerText();
   if (!card.includes('رصيد افتتاحي') || !card.includes('تسوية')) fail('stock card is missing its movements');
@@ -235,10 +238,10 @@ try {
 
   // --- Point of sale: shift, scan, pay, hold/resume, return, close -----------
   await win.getByRole('button', { name: 'نقطة البيع' }).first().click();
-  await win.waitForSelector('text=فتح وردية');
+  await win.waitForSelector('text=فتح الصندوق');
   await win.screenshot({ path: join(shots, '24-pos-open-shift.png') });
   await win.fill('input[inputmode=decimal]', '1000');
-  await win.getByRole('button', { name: 'فتح الوردية' }).click();
+  await win.getByRole('button', { name: 'فتح الصندوق وبدء البيع' }).click();
   await win.waitForSelector('[data-testid=pos]');
   await win.waitForTimeout(300);
   // A scanner is a fast keyboard: 5 ms per key, then Enter.
@@ -246,7 +249,7 @@ try {
   await scan('6130000000012');
   await win.waitForSelector('[data-testid=cart-line]', { timeout: 10000 });
   await scan('6130000000012');
-  await win.waitForFunction(() => document.querySelectorAll('[data-testid=cart-line]').length === 1);
+  await win.waitForFunction(() => document.querySelectorAll('[data-testid=cart-line]').length === 1 && document.querySelector('.step-value')?.textContent?.trim().startsWith('2'));
   const searchValue = await win.locator('input.input').first().inputValue();
   if (searchValue !== '') fail(`scanned digits leaked into the search box: "${searchValue}"`);
   await win.screenshot({ path: join(shots, '25-pos-cart.png') });
@@ -264,6 +267,45 @@ try {
   await win.screenshot({ path: join(shots, '27b-receipt-preview.png') });
   await win.locator('.modal-backdrop').last().getByRole('button', { name: 'إغلاق' }).click();
   await win.getByRole('button', { name: 'بيع جديد' }).click();
+  // "3*" then a scan sells three; + adds one more to the last line; a scan never leaks into the search box.
+  await win.keyboard.type('3*', { delay: 90 });
+  await win.waitForSelector('.times-chip');
+  await scan('6130000000012');
+  await win.waitForFunction(() => document.querySelector('.step-value')?.textContent?.trim().startsWith('3'));
+  await win.keyboard.press('+');
+  await win.waitForFunction(() => document.querySelector('.step-value')?.textContent?.trim().startsWith('4'));
+  // An unknown barcode: create the product without leaving the sale, and it lands in the cart.
+  await win.waitForTimeout(300); // a person needs longer than this between a key and a scan
+  await scan('6139999999990');
+  await win.getByRole('button', { name: 'إضافة هذا المنتج' }).click();
+  const prefilled = await win.locator('.modal .barcode-row input').first().inputValue();
+  if (prefilled !== '6139999999990') fail(`unknown barcode not prefilled: "${prefilled}"`);
+  await win.fill('#p-name-ar', 'بسكويت جديد');
+  await win.fill('#p-price', '25');
+  await win.locator('.modal').getByRole('button', { name: 'حفظ', exact: true }).last().click();
+  await win.waitForFunction(() => document.querySelectorAll('[data-testid=cart-line]').length === 2, null, { timeout: 10000 });
+  await win.screenshot({ path: join(shots, '25b-pos-new-product.png') });
+  // Nonsense in the discount and quantity boxes must never break the screen.
+  await win.keyboard.press('F4');
+  await win.locator('.modal input').first().fill('.');
+  await win.keyboard.press('Escape');
+  await win.locator('.step-value').first().click();
+  await win.locator('.modal input').first().fill('6130000000012');
+  if (await win.locator('.modal .btn-primary').isEnabled()) fail('a barcode was accepted as a quantity');
+  await win.keyboard.press('Escape');
+  // Credit with no customer chosen: pick one inside the payment window.
+  await win.keyboard.press('F8');
+  await win.waitForSelector('[data-testid=pay-due]');
+  await win.locator('.modal').getByRole('button', { name: 'كريدي' }).click();
+  await win.locator('.modal').getByRole('button', { name: 'اختيار زبون' }).click();
+  if ((await win.locator('.modal').count()) !== 2) fail('customer picker did not open over the payment window');
+  await win.keyboard.press('Escape'); // closes only the picker
+  await win.waitForFunction(() => document.querySelectorAll('.modal').length === 1);
+  await win.keyboard.press('Escape');
+  await win.waitForFunction(() => document.querySelectorAll('.modal').length === 0);
+  await win.getByRole('button', { name: 'إفراغ السلة' }).click();
+  await win.locator('.modal').getByRole('button', { name: 'إفراغ السلة' }).click();
+  await win.waitForFunction(() => document.querySelectorAll('[data-testid=cart-line]').length === 0);
   // Hold and resume.
   await scan('6130000000012');
   await win.waitForSelector('[data-testid=cart-line]');
@@ -288,11 +330,11 @@ try {
   await win.getByRole('button', { name: 'إرجاع المحدد' }).click();
   await win.waitForSelector('text=تم — وصل رقم', { timeout: 10000 });
   // Shift summary and closing.
-  await win.getByRole('button', { name: 'الوردية' }).first().click();
+  await win.getByRole('button', { name: 'الصندوق' }).last().click();
   await win.waitForSelector('[data-testid=expected-cash]');
   await win.screenshot({ path: join(shots, '29-pos-shift.png') });
   await win.locator('.modal input[inputmode=decimal]').last().fill('0');
-  await win.getByRole('button', { name: 'إغلاق الوردية' }).click();
+  await win.getByRole('button', { name: 'إغلاق الصندوق' }).click();
   await win.waitForSelector('[data-testid=shift-diff]', { timeout: 10000 });
   await win.screenshot({ path: join(shots, '30-pos-shift-closed.png') });
   await win.getByRole('button', { name: 'تأكيد' }).click();
@@ -301,7 +343,7 @@ try {
   await win.getByRole('button', { name: 'الموردون' }).first().click();
   await win.getByRole('button', { name: 'مورد جديد' }).click();
   await win.locator('.modal input').first().fill('مورد الحليب');
-  await win.getByRole('button', { name: 'حفظ' }).click();
+  await win.getByRole('button', { name: 'حفظ', exact: true }).click();
   await win.waitForSelector('text=مورد الحليب');
   await win.getByRole('button', { name: 'الشراء' }).first().click();
   await win.getByRole('button', { name: 'فاتورة شراء جديدة' }).click();
@@ -312,17 +354,30 @@ try {
   const pl = win.locator('[data-testid=purchase-line] input');
   await pl.nth(0).fill('10');
   await pl.nth(1).fill('50');
+  await pl.nth(2).fill('90'); // the new selling price is saved with the invoice
   await win.waitForFunction(() => document.querySelector('[data-testid=purchase-total]')?.textContent?.includes('500') ?? false);
+  // Scanning with the cursor in a box: the digits must not end up in it, and no second line appears.
+  await pl.nth(1).focus();
+  await scan('6130000000012');
+  await win.waitForTimeout(400);
+  const nLines = await win.locator('[data-testid=purchase-line]').allInnerTexts();
+  if (nLines.length !== 1) { await win.screenshot({ path: join(shots, 'fail.png') }); fail(`scanning a listed product: expected one line, got ${JSON.stringify(nLines)}`); }
+  if ((await pl.nth(1).inputValue()) !== '50' || (await pl.nth(0).inputValue()) !== '10') fail('a scan changed the invoice numbers');
+  await scan('6138888888880');
+  await win.waitForSelector('.modal .banner-warn');
   await win.screenshot({ path: join(shots, '31-purchase-new.png') });
-  await win.getByRole('button', { name: 'حفظ' }).click();
+  await win.getByRole('button', { name: 'حفظ', exact: true }).click();
   await win.waitForSelector('[data-testid=purchase-row]', { timeout: 10000 });
   await win.screenshot({ path: join(shots, '32-purchases-list.png') });
+  await win.getByRole('button', { name: 'المنتجات' }).first().click();
+  await win.fill('input[type=search]', '6130000000012');
+  await win.waitForFunction(() => { const r = document.querySelectorAll('table.table tbody tr'); return r.length === 1 && r[0].textContent.includes('90,00'); }, null, { timeout: 10000 });
   await win.getByRole('button', { name: 'الموردون' }).first().click();
   await win.locator('tbody tr', { hasText: 'مورد الحليب' }).getByRole('button', { name: 'كشف الحساب' }).click();
   await win.waitForSelector('.modal table');
   await win.screenshot({ path: join(shots, '33-supplier-statement.png') });
   await win.keyboard.press('Escape');
-  await win.getByRole('button', { name: 'العملاء' }).first().click();
+  await win.getByRole('button', { name: 'الزبائن' }).first().click();
   await win.waitForSelector('h1');
   await win.screenshot({ path: join(shots, '34-customers.png') });
 
@@ -341,12 +396,13 @@ try {
   await win.waitForSelector('[data-testid=report-table]');
   await win.screenshot({ path: join(shots, '37-report-stock.png') });
   await win.getByRole('button', { name: 'الإعدادات' }).first().click();
+  await win.getByRole('tab', { name: 'النسخ الاحتياطي' }).click();
   await win.getByRole('button', { name: 'إنشاء نسخة الآن' }).click();
   await win.waitForSelector('[data-testid=backup-list] tr', { timeout: 20000 });
   await win.screenshot({ path: join(shots, '38-backup.png') });
 
   // --- Settings + French -------------------------------------------------
-  await win.getByRole('button', { name: 'الإعدادات' }).first().click();
+  await win.getByRole('tab', { name: 'المحل' }).click();
   await win.waitForSelector('#lang');
   await win.screenshot({ path: join(shots, '21-settings-ar.png') });
   await win.selectOption('#lang', 'fr');

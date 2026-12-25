@@ -11,6 +11,18 @@ export function typedMoney(text: string): number | null {
   return v === null || v <= 0 ? null : v;
 }
 
+/** What is owed, big enough to turn the screen towards the customer. */
+export function DebtHeadline({ label, amount, extra }: { label: string; amount: number; extra?: string }): ReactNode {
+  const fmt = useFormatContext();
+  return (
+    <div className="debt-headline" data-owed={amount > 0}>
+      <span className="small">{label}</span>
+      <strong>{formatMoney(amount, fmt)}</strong>
+      {extra !== undefined && <span className="small">{extra}</span>}
+    </div>
+  );
+}
+
 /** The statement table shared by customers and suppliers: every entry with the running balance. */
 export function LedgerTable({ entries }: { entries: LedgerEntryView[] }): ReactNode {
   const { t } = useTranslation();

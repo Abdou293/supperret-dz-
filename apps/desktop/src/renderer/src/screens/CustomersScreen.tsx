@@ -5,17 +5,18 @@ import type { CustomerDetail, LedgerEntryView } from '@grocerypos/shared';
 import { tryCall } from '../lib/api.js';
 import { centimesToInput } from '../lib/catalog.js';
 import { formatMoney } from '../lib/format.js';
-import { useAppStore, useFormatContext, usePermission } from '../store/app.store.js';
-import { Badge, Banner, Button, Field, Modal, Select, Spinner, TextInput } from '../components/ui.jsx';
-import { LedgerTable, typedMoney } from './PartnerParts.jsx';
+import { initialFocus, useAppStore, useFormatContext, usePermission } from '../store/app.store.js';
+import { Badge, Banner, Button, Chips, Field, Modal, Select, Spinner, TextInput } from '../components/ui.jsx';
+import { DebtHeadline, LedgerTable, typedMoney } from './PartnerParts.jsx';
 
 /** Customers and what they owe ("كريدي"): list, statement, collecting payments, credit limits. */
 export function CustomersScreen(): ReactNode {
   const { t } = useTranslation();
   const fmt = useFormatContext();
   const canManage = usePermission('customer.manage');
+  const canCollect = usePermission('customer.collect_debt');
   const [query, setQuery] = useState('');
-  const [debtOnly, setDebtOnly] = useState(false);
+  const [debtOnly, setDebtOnly] = useState(() => initialFocus() === 'debts');
   const [list, setList] = useState<CustomerDetail[] | null>(null);
   const [token, setToken] = useState(0);
   const [open, setOpen] = useState<string | null>(null);
@@ -34,30 +35,35 @@ export function CustomersScreen(): ReactNode {
   const reload = (): void => setToken((n) => n + 1);
 
   return (
-    <div className="stack">
+    <div className="stack screen-fill">
       <div className="row-between wrap">
         <div>
           <h1>{t('nav.customers')}</h1>
           <p className="muted small">{t('customers.totalOwed', { amount: formatMoney(total, fmt) })}</p>
         </div>
-        {canManage && <Button variant="primary" onClick={() => setEditing('new')}>{t('customers.add')}</Button>}
+        {canManage && <Button variant="primary" onClick={() => setEditing('new')}>+ {t('customers.add')}</Button>}
       </div>
       <div className="filters">
         <input className="input" type="search" value={query} placeholder={t('partners.search')} onChange={(e) => setQuery(e.target.value)} />
-        <label className="row"><input type="checkbox" checked={debtOnly} onChange={(e) => setDebtOnly(e.target.checked)} />{t('customers.debtOnly')}</label>
+        <Chips value={debtOnly ? 'debt' : 'all'} onChange={(v) => setDebtOnly(v === 'debt')} options={[{ value: 'all', label: t('customers.everyone') }, { value: 'debt', label: t('customers.debtOnly') }]} />
       </div>
-      {list === null ? <Spinner /> : list.length === 0 ? <div className="card center muted">{t('customers.empty')}</div> : (
+      {list === null ? <Spinner /> : list.length === 0 ? <div className="card empty"><p className="muted">{t('customers.empty')}</p></div> : (
         <div className="table-wrap">
           <table className="table">
             <thead><tr><th>{t('pos.name')}</th><th>{t('pos.phone')}</th><th className="num">{t('customers.limit')}</th><th className="num">{t('customers.owes')}</th><th /></tr></thead>
             <tbody>
               {list.map((c) => (
                 <tr key={c.id} data-testid="customer-row">
-                  <td>{c.name}{!c.active && <Badge tone="warn">{t('partners.inactive')}</Badge>}</td>
+                  <td><button type="button" className="name-btn" onClick={() => setOpen(c.id)}>{c.name}</button>{!c.active && <Badge tone="warn">{t('partners.inactive')}</Badge>}</td>
                   <td className="mono small" dir="ltr">{c.phone ?? ''}</td>
                   <td className="num">{c.creditLimitCentimes > 0 ? formatMoney(c.creditLimitCentimes, fmt) : '—'}</td>
                   <td className="num">{c.balanceCentimes > 0 ? <Badge tone="warn">{formatMoney(c.balanceCentimes, fmt)}</Badge> : formatMoney(0, fmt)}</td>
-                  <td className="num"><Button size="sm" onClick={() => setOpen(c.id)}>{t('partners.statement')}</Button></td>
+                  <td>
+                    <div className="row" style={{ justifyContent: 'flex-end' }}>
+                      {canCollect && c.balanceCentimes > 0 && <Button size="sm" variant="primary" onClick={() => setOpen(c.id)}>{t('customers.collect')}</Button>}
+                      <Button size="sm" variant="ghost" onClick={() => setOpen(c.id)}>{t('partners.statement')}</Button>
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -106,18 +112,21 @@ function CustomerModal({ id, onClose, onEdit }: { id: string; onClose: () => voi
   return (
     <Modal title={c.name} size="lg" onClose={onClose} footer={<>{canManage && <Button onClick={() => onEdit(c)}>{t('app.edit')}</Button>}<Button onClick={onClose}>{t('app.close')}</Button></>}>
       <div className="stack">
-        <div className="row wrap">
-          <Badge tone={c.balanceCentimes > 0 ? 'warn' : 'ok'}>{t('customers.owes')}: {formatMoney(c.balanceCentimes, fmt)}</Badge>
-          <Badge>{t('customers.limit')}: {c.creditLimitCentimes > 0 ? formatMoney(c.creditLimitCentimes, fmt) : t('customers.noCredit')}</Badge>
-        </div>
+        <DebtHeadline label={t('customers.owes')} amount={c.balanceCentimes} extra={c.creditLimitCentimes > 0 ? `${t('customers.limit')}: ${formatMoney(c.creditLimitCentimes, fmt)}` : t('customers.noCredit')} />
         {error !== null && <Banner tone="danger">{error}</Banner>}
         {canCollect && c.balanceCentimes > 0 && (
           <div className="row wrap" style={{ alignItems: 'flex-end' }}>
-            <Field label={t('customers.collectAmount')}><TextInput value={amount} onChange={setAmount} inputMode="decimal" /></Field>
+            <Field label={t('customers.collectAmount')}><TextInput autoFocus value={amount} onChange={setAmount} inputMode="decimal" /></Field>
+            <Button variant="ghost" onClick={() => setAmount(centimesToInput(c.balanceCentimes))}>{t('partners.payAll')}</Button>
             <Field label={t('customers.method')}><Select value={method} onChange={setMethod} options={[{ value: 'cash', label: t('pos.mode.cash') }, { value: 'card', label: t('pos.mode.card') }]} /></Field>
             <Button variant="primary" disabled={typedMoney(amount) === null} onClick={() => { const v = typedMoney(amount); if (v !== null) void run(tryCall('customers:collect', { customerId: c.id, amountCentimes: v, method }), t('customers.collected')); }}>{t('customers.collect')}</Button>
           </div>
         )}
+        <LedgerTable entries={data.entries} />
+        {canLimit && (
+          <details className="more-box">
+            <summary>{t('customers.moreActions')}</summary>
+            <div className="stack">
         {canLimit && (
           <div className="row wrap" style={{ alignItems: 'flex-end' }}>
             <Field label={t('customers.limit')} hint={t('customers.limitHint')}><TextInput value={limit} onChange={setLimit} inputMode="decimal" /></Field>
@@ -131,7 +140,9 @@ function CustomerModal({ id, onClose, onEdit }: { id: string; onClose: () => voi
             <Button variant="danger" disabled={typedMoney(writeOff) === null || reason.trim() === ''} onClick={() => { const v = typedMoney(writeOff); if (v !== null) void run(tryCall('customers:writeOff', { id: c.id, amountCentimes: v, reason }), t('customers.writtenOff')); }}>{t('customers.writeOff')}</Button>
           </div>
         )}
-        <LedgerTable entries={data.entries} />
+            </div>
+          </details>
+        )}
       </div>
     </Modal>
   );

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppStore, type Route } from './store/app.store.js';
-import { Badge, Banner, Button, LanguageSwitch, Spinner, ToastHost } from './components/ui.jsx';
+import { Badge, Banner, Button, Spinner, ToastHost } from './components/ui.jsx';
 import { FirstRunWizard } from './screens/FirstRunWizard.jsx';
 import { LoginScreen } from './screens/LoginScreen.jsx';
 import { HomeScreen } from './screens/HomeScreen.jsx';
@@ -32,22 +32,29 @@ interface NavEntry {
   labelKey: string;
   /** Permission needed to see the entry; `null` means everyone. */
   permission: string | null;
-  /** Milestone that implements it; `null` means it is live now. */
-  milestone: string | null;
 }
 
-const NAV: NavEntry[] = [
-  { route: 'home', icon: '🏠', labelKey: 'nav.home', permission: null, milestone: null },
-  { route: 'pos', icon: '🧾', labelKey: 'nav.pos', permission: 'pos.sell', milestone: null },
-  { route: 'products', icon: '📦', labelKey: 'nav.products', permission: 'product.view', milestone: null },
-  { route: 'stock', icon: '📊', labelKey: 'nav.stock', permission: 'stock.view', milestone: null },
-  { route: 'purchases', icon: '🚚', labelKey: 'nav.purchases', permission: 'stock.receive', milestone: null },
-  { route: 'customers', icon: '👥', labelKey: 'nav.customers', permission: 'customer.view', milestone: null },
-  { route: 'suppliers', icon: '🏭', labelKey: 'nav.suppliers', permission: 'supplier.view', milestone: null },
-  { route: 'reports', icon: '📈', labelKey: 'nav.reports', permission: 'report.sales', milestone: null },
-  { route: 'users', icon: '🔑', labelKey: 'nav.users', permission: 'user.view', milestone: null },
-  { route: 'audit', icon: '🛡️', labelKey: 'nav.audit', permission: 'report.audit', milestone: null },
-  { route: 'settings', icon: '⚙️', labelKey: 'nav.settings', permission: null, milestone: null },
+/** Grouped the way a shop works: selling, goods, people and money, running the shop. */
+const NAV: NavEntry[][] = [
+  [
+    { route: 'home', icon: '🏠', labelKey: 'nav.home', permission: null },
+    { route: 'pos', icon: '🧾', labelKey: 'nav.pos', permission: 'pos.sell' },
+  ],
+  [
+    { route: 'products', icon: '📦', labelKey: 'nav.products', permission: 'product.view' },
+    { route: 'stock', icon: '📊', labelKey: 'nav.stock', permission: 'stock.view' },
+    { route: 'purchases', icon: '🚚', labelKey: 'nav.purchases', permission: 'stock.receive' },
+  ],
+  [
+    { route: 'customers', icon: '👥', labelKey: 'nav.customers', permission: 'customer.view' },
+    { route: 'suppliers', icon: '🏭', labelKey: 'nav.suppliers', permission: 'supplier.view' },
+    { route: 'reports', icon: '📈', labelKey: 'nav.reports', permission: 'report.sales' },
+  ],
+  [
+    { route: 'users', icon: '🔑', labelKey: 'nav.users', permission: 'user.view' },
+    { route: 'audit', icon: '🛡️', labelKey: 'nav.audit', permission: 'report.audit' },
+    { route: 'settings', icon: '⚙️', labelKey: 'nav.settings', permission: null },
+  ],
 ];
 
 export function App(): ReactNode {
@@ -124,13 +131,18 @@ function Shell(): ReactNode {
   const logout = useAppStore((s) => s.logout);
   const demo = useAppStore((s) => s.demo);
 
+  /** At the till the menu shrinks to icons so the cart gets the room. */
+  const compact = route === 'pos';
+  const setLanguage = useAppStore((s) => s.setLanguage);
+  const language = useAppStore((s) => s.settings.language);
+
   const allowed = (permission: string | null): boolean =>
     permission === null || session?.permissions.includes(permission as never) === true;
 
   return (
-    <>
+    <div className="app-frame">
     {demo && <DemoBar />}
-    <div className="shell">
+    <div className={compact ? 'shell shell-compact' : 'shell'}>
       <nav className="shell-sidebar" aria-label={t('app.name')}>
         <div className="brand">
           <span className="brand-mark" aria-hidden="true">
@@ -139,25 +151,30 @@ function Shell(): ReactNode {
           <span className="brand-text">{t('app.shortName')}</span>
         </div>
 
-        {NAV.filter((entry) => allowed(entry.permission)).map((entry) => (
-          <button
-            key={entry.route}
-            type="button"
-            className="nav-item"
-            aria-current={route === entry.route ? 'page' : undefined}
-            onClick={() => navigate(entry.route)}
-          >
-            <span className="nav-icon" aria-hidden="true">
-              {entry.icon}
-            </span>
-            <span className="nav-label grow">{t(entry.labelKey)}</span>
-            {entry.milestone !== null && <span className="xs faint nav-label">{entry.milestone}</span>}
-          </button>
+        {NAV.map((group) => group.filter((entry) => allowed(entry.permission))).filter((group) => group.length > 0).map((group) => (
+          <div key={group[0]?.route} className="nav-group">
+            {group.map((entry) => (
+              <button
+                key={entry.route}
+                type="button"
+                className="nav-item"
+                aria-label={t(entry.labelKey)}
+                title={compact ? t(entry.labelKey) : undefined}
+                aria-current={route === entry.route ? 'page' : undefined}
+                onClick={() => navigate(entry.route)}
+              >
+                <span className="nav-icon" aria-hidden="true">
+                  {entry.icon}
+                </span>
+                <span className="nav-label grow">{t(entry.labelKey)}</span>
+              </button>
+            ))}
+          </div>
         ))}
 
         <div className="grow" />
 
-        <button type="button" className="nav-item" onClick={() => void logout()}>
+        <button type="button" className="nav-item" aria-label={t('nav.logout')} title={compact ? t('nav.logout') : undefined} onClick={() => void logout()}>
           <span className="nav-icon" aria-hidden="true">
             ⏏
           </span>
@@ -175,10 +192,10 @@ function Shell(): ReactNode {
         </div>
 
         <div className="row">
-          <Badge tone={sync.enabled ? 'ok' : 'default'}>
-            {sync.enabled ? t('sync.pending', { count: sync.pendingCount }) : t('sync.disabled')}
-          </Badge>
-          <LanguageSwitch />
+          {sync.enabled && <Badge tone="ok">{t('sync.pending', { count: sync.pendingCount })}</Badge>}
+          <Button size="sm" variant="ghost" onClick={() => void setLanguage(language === 'ar' ? 'fr' : 'ar')}>
+            {language === 'ar' ? 'Français' : 'العربية'}
+          </Button>
           <span className="row small">
             <span className="muted">{session?.userName}</span>
             <Badge tone="primary">{t(`users.role_${session?.role ?? 'cashier'}`)}</Badge>
@@ -190,7 +207,7 @@ function Shell(): ReactNode {
         <ScreenFor route={route} />
       </main>
     </div>
-    </>
+    </div>
   );
 }
 

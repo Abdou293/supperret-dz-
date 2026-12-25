@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AuditEntry } from '@grocerypos/shared';
 import { tryCall } from '../lib/api.js';
+import { auditDetails } from '../lib/audit-details.js';
+import { splitReason } from '../lib/catalog.js';
 import { useFormatContext } from '../store/app.store.js';
 import { formatDateTime } from '../lib/format.js';
 import { Badge, Banner, Button, Spinner } from '../components/ui.jsx';
@@ -25,7 +27,7 @@ const FILTERS = [
 const PAGE_SIZE = 50;
 
 export function AuditScreen(): ReactNode {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const fmt = useFormatContext();
   const [entries, setEntries] = useState<AuditEntry[] | null>(null);
   const [total, setTotal] = useState(0);
@@ -68,6 +70,14 @@ export function AuditScreen(): ReactNode {
     return translated === key ? action : translated;
   };
 
+  /** Stock reasons are stored as codes ("lost"); show them in words. */
+  const reasonLabel = (reason: string): string => {
+    const { code, note } = splitReason(reason);
+    if (code === null) return '';
+    const word = t(`stock.adjReason.${code}`, { defaultValue: t(`stock.wasteReason.${code}`, { defaultValue: t(`stock.systemReason.${code}`, { defaultValue: code }) }) });
+    return note === null ? word : `${word}: ${note}`;
+  };
+
   const tone = (action: string): 'default' | 'danger' | 'warn' | 'ok' => {
     if (action.includes('failed') || action.includes('locked') || action.includes('problem')) return 'danger';
     if (action.startsWith('sale.void') || action.startsWith('stock.waste') || action.includes('deleted')) return 'danger';
@@ -81,7 +91,7 @@ export function AuditScreen(): ReactNode {
   const lastPage = Math.max(0, Math.ceil(total / PAGE_SIZE) - 1);
 
   return (
-    <div className="stack">
+    <div className="stack screen-fill">
       <div>
         <h1>{t('audit.title')}</h1>
         <p className="muted">{t('audit.subtitle')}</p>
@@ -130,13 +140,11 @@ export function AuditScreen(): ReactNode {
                     <td className="small muted">
                       {e.reason !== null && (
                         <div>
-                          <strong>{t('audit.reason')}:</strong> {e.reason}
+                          <strong>{t('audit.reason')}:</strong> {reasonLabel(e.reason)}
                         </div>
                       )}
                       {e.metadata !== null && (
-                        <code className="xs mono" style={{ wordBreak: 'break-all' }}>
-                          {JSON.stringify(e.metadata)}
-                        </code>
+                        <span>{auditDetails(e.metadata, t, fmt, i18n.dir() === 'rtl').join(' · ')}</span>
                       )}
                     </td>
                   </tr>
@@ -148,13 +156,13 @@ export function AuditScreen(): ReactNode {
           {lastPage > 0 && (
             <div className="row" style={{ justifyContent: 'center' }}>
               <Button size="sm" variant="ghost" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
-                ←
+                {t('products.prev')}
               </Button>
               <span className="small muted tabular">
                 {page + 1} / {lastPage + 1}
               </span>
               <Button size="sm" variant="ghost" disabled={page >= lastPage} onClick={() => setPage((p) => p + 1)}>
-                →
+                {t('products.next')}
               </Button>
             </div>
           )}

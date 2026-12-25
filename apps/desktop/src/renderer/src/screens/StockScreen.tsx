@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   parseQty,
+  type ExportFormat,
+  type ExportTable,
   type ProductListItem,
   type StockAlert,
   type StockAlertKind,
@@ -13,7 +15,7 @@ import {
 import { tryCall } from '../lib/api.js';
 import { displayName, qtyInputMode, qtyToInput } from '../lib/catalog.js';
 import { formatDate, formatDateTime, formatInteger, formatMoney, formatQty } from '../lib/format.js';
-import { useAppStore, useFormatContext, usePermission } from '../store/app.store.js';
+import { initialFocus, useAppStore, useFormatContext, usePermission } from '../store/app.store.js';
 import { Badge, Banner, Button, Card, ConfirmModal, Field, Modal, Spinner, Tabs, TextInput } from '../components/ui.jsx';
 import { StockOpModal, type StockOp, type StockTarget } from './StockModals.jsx';
 
@@ -57,10 +59,12 @@ function AlertsTab({ onCount }: { onCount: (n: number) => void }): ReactNode {
   const language = useAppStore((s) => s.settings.language);
   const canWaste = usePermission('stock.waste');
   const canReceive = usePermission('stock.receive');
+  const canExport = usePermission('report.export');
+  const toast = useAppStore((s) => s.toast);
 
   const [summary, setSummary] = useState<StockAlertSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [kind, setKind] = useState<StockAlertKind | 'all'>('all');
+  const [kind, setKind] = useState<StockAlertKind | 'all'>(() => KIND_ORDER.find((k) => k === initialFocus()) ?? 'all');
   const [op, setOp] = useState<{ op: StockOp; target: StockTarget } | null>(null);
   const [token, setToken] = useState(0);
 
@@ -88,6 +92,30 @@ function AlertsTab({ onCount }: { onCount: (n: number) => void }): ReactNode {
     return r.ok ? r.data : null;
   };
 
+  /** The shopping list: everything out or running low, to print or send to the supplier. */
+  const exportShortages = async (format: ExportFormat): Promise<void> => {
+    if (summary === null) return;
+    const rows = summary.alerts
+      .filter((a) => a.kind === 'out' || a.kind === 'low' || a.kind === 'negative')
+      .map((a) => [
+        { v: displayName(a, language), d: displayName(a, language) },
+        { v: a.stockThousandths / 1000, d: formatQty(a.stockThousandths, a.unit, fmt) },
+        { v: a.minStockThousandths / 1000, d: formatQty(a.minStockThousandths, a.unit, fmt) },
+        { v: '', d: '' },
+      ]);
+    const table: ExportTable = {
+      title: t('stock.shortages'),
+      subtitle: formatDate(new Date().toISOString(), fmt),
+      columns: [{ label: t('products.colName'), numeric: false }, { label: t('stock.onHand'), numeric: true }, { label: t('stock.minimum'), numeric: true }, { label: t('stock.toBuy'), numeric: true }],
+      rows,
+      footer: null,
+      rtl: language === 'ar',
+    };
+    const r = await tryCall('reports:export', { table, format });
+    if (!r.ok) toast('error', t(r.error.messageKey));
+    else if (r.data.saved) toast('ok', t('reports.saved', { name: r.data.fileName ?? '' }));
+  };
+
   const act = async (a: StockAlert, which: StockOp): Promise<void> => {
     const target = await targetOf(a);
     if (target !== null) setOp({ op: which, target });
@@ -104,8 +132,8 @@ function AlertsTab({ onCount }: { onCount: (n: number) => void }): ReactNode {
           <button
             key={k}
             type="button"
-            className="count-tile"
-            style={{ textAlign: 'start', cursor: 'pointer', outline: kind === k ? '2px solid var(--c-primary)' : undefined }}
+            className="count-tile count-filter"
+            aria-pressed={kind === k}
             onClick={() => setKind(kind === k ? 'all' : k)}
           >
             <span className="small muted">{t(`stock.kind.${k}`)}</span>
@@ -113,6 +141,14 @@ function AlertsTab({ onCount }: { onCount: (n: number) => void }): ReactNode {
           </button>
         ))}
       </div>
+
+      {canExport && summary.counts.out + summary.counts.low + summary.counts.negative > 0 && (
+        <div className="row wrap">
+          <span className="grow muted small">{t('stock.shortagesHint')}</span>
+          <Button size="sm" onClick={() => void exportShortages('pdf')}>🛒 {t('stock.shortages')} (PDF)</Button>
+          <Button size="sm" variant="ghost" onClick={() => void exportShortages('xlsx')}>Excel</Button>
+        </div>
+      )}
 
       {shown.length === 0 ? (
         <Banner tone="ok">{t('stock.alertsEmpty')}</Banner>
@@ -617,7 +653,7 @@ function StocktakeSession({
                   <td>{displayName(l, language)}</td>
                   <td className="num">{formatQty(l.systemQtyThousandths, l.unit, fmt)}</td>
                   <td className="num">{l.countedQtyThousandths === null ? <span className="muted">{t('stocktake.notCounted')}</span> : formatQty(l.countedQtyThousandths, l.unit, fmt)}</td>
-                  <td className={l.varianceThousandths === null || l.varianceThousandths === 0 ? 'num' : l.varianceThousandths < 0 ? 'num neg' : 'num pos'} dir="ltr">
+                  <td className={l.varianceThousandths === null || l.varianceThousandths === 0 ? 'num' : l.varianceThousandths < 0 ? 'num neg' : 'num gain'} dir="ltr">
                     {l.varianceThousandths === null ? '—' : `${l.varianceThousandths > 0 ? '+' : ''}${formatQty(l.varianceThousandths, l.unit, fmt)}`}
                   </td>
                   {canViewCost && <td className="num">{l.varianceValueCentimes === null ? '—' : formatMoney(l.varianceValueCentimes, fmt)}</td>}

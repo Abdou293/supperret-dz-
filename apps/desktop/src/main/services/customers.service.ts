@@ -82,7 +82,7 @@ export function createCustomer(ctx: AppContext, input: CustomerInput, session: A
       balance_centimes: 0,
       active: 1,
     });
-    writeAudit(ctx, { action: AUDIT_ACTIONS.customerCreated, userId: session.userId, userName: session.userName, entityTable: 'customers', entityId: id });
+    writeAudit(ctx, { action: AUDIT_ACTIONS.customerCreated, userId: session.userId, userName: session.userName, entityTable: 'customers', entityId: id, metadata: { name } });
     return getCustomer(ctx, id);
   });
 }
@@ -137,7 +137,7 @@ export function updateCustomer(ctx: AppContext, input: CustomerEdit, session: Au
     const { balance_centimes: _b, ...payload } = after;
     void _b;
     enqueue(ctx.db, { table: 'customers', rowId: input.id, op: 'update', payload, storeId, deviceId: ctx.deviceId }, now);
-    writeAudit(ctx, { action: AUDIT_ACTIONS.customerUpdated, userId: session.userId, userName: session.userName, entityTable: 'customers', entityId: input.id });
+    writeAudit(ctx, { action: AUDIT_ACTIONS.customerUpdated, userId: session.userId, userName: session.userName, entityTable: 'customers', entityId: input.id, metadata: { name } });
     return getCustomerDetail(ctx, input.id);
   });
 }
@@ -154,7 +154,7 @@ export function setCreditLimit(ctx: AppContext, customerId: string, limitCentime
     const { balance_centimes: _b, ...payload } = after;
     void _b;
     enqueue(ctx.db, { table: 'customers', rowId: customerId, op: 'update', payload, storeId: requireStoreId(ctx), deviceId: ctx.deviceId }, now);
-    writeAudit(ctx, { action: AUDIT_ACTIONS.creditLimitChanged, userId: session.userId, userName: session.userName, entityTable: 'customers', entityId: customerId, metadata: { from: before.creditLimitCentimes, to: limit } });
+    writeAudit(ctx, { action: AUDIT_ACTIONS.creditLimitChanged, userId: session.userId, userName: session.userName, entityTable: 'customers', entityId: customerId, metadata: { name: before.name, from: before.creditLimitCentimes, to: limit } });
     return getCustomerDetail(ctx, customerId);
   });
 }
@@ -173,7 +173,7 @@ export function collectDebt(ctx: AppContext, input: CollectDebtInput, session: A
       recordCash(ctx, { shiftId: shift.id, userId: session.userId, direction: 'in', category: 'debt_payment', amount, reason: c.name, refTable: 'customers', refId: c.id });
     }
     addCustomerEntry(ctx, c.id, 'payment', -amount, null, session.userId, note);
-    writeAudit(ctx, { action: AUDIT_ACTIONS.debtCollected, userId: session.userId, userName: session.userName, entityTable: 'customers', entityId: c.id, metadata: { amountCentimes: amount, method: input.method } });
+    writeAudit(ctx, { action: AUDIT_ACTIONS.debtCollected, userId: session.userId, userName: session.userName, entityTable: 'customers', entityId: c.id, metadata: { name: c.name, amountCentimes: amount, method: input.method } });
     return getCustomerDetail(ctx, c.id);
   });
 }
@@ -187,7 +187,7 @@ export function writeOffDebt(ctx: AppContext, customerId: string, amountCentimes
     const c = getCustomerDetail(ctx, customerId);
     if (amount > Math.max(c.balanceCentimes, 0)) fail('partners.error.overpay', 'more than what is owed');
     addCustomerEntry(ctx, c.id, 'write_off', -amount, null, session.userId, why);
-    writeAudit(ctx, { action: AUDIT_ACTIONS.debtWrittenOff, userId: session.userId, userName: session.userName, entityTable: 'customers', entityId: c.id, reason: why, metadata: { amountCentimes: amount } });
+    writeAudit(ctx, { action: AUDIT_ACTIONS.debtWrittenOff, userId: session.userId, userName: session.userName, entityTable: 'customers', entityId: c.id, reason: why, metadata: { name: c.name, amountCentimes: amount } });
     return getCustomerDetail(ctx, c.id);
   });
 }

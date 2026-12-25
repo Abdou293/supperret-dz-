@@ -6,7 +6,7 @@ import { tryCall } from '../lib/api.js';
 import { validatePinClientSide } from '../lib/pin-policy.js';
 import { useAppStore, useFormatContext } from '../store/app.store.js';
 import { formatDateTime } from '../lib/format.js';
-import { Badge, Banner, Button, Card, Field, Modal, Select, Spinner, TextInput } from '../components/ui.jsx';
+import { Badge, Banner, Button, Card, ConfirmModal, Field, Modal, Select, Spinner, TextInput } from '../components/ui.jsx';
 
 /**
  * Users and roles (§4.3.2).
@@ -26,6 +26,8 @@ export function UsersScreen(): ReactNode {
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [pinTarget, setPinTarget] = useState<AppUser | null>(null);
+  const [stopping, setStopping] = useState<AppUser | null>(null);
+  const [locked, setLocked] = useState<ReadonlySet<string>>(new Set());
   const [reloadToken, setReloadToken] = useState(0);
 
   /** Asks for a fresh list; the effect below does the actual fetching. */
@@ -36,8 +38,9 @@ export function UsersScreen(): ReactNode {
     // the filter, so a slow call can never overwrite newer data.
     let cancelled = false;
     void (async () => {
-      const result = await tryCall('users:list', { includeInactive });
+      const [result, candidates] = await Promise.all([tryCall('users:list', { includeInactive }), tryCall('auth:candidates')]);
       if (cancelled) return;
+      if (candidates.ok) setLocked(new Set(candidates.data.filter((c) => c.locked).map((c) => c.id)));
       if (result.ok) {
         setUsers(result.data);
         setError(null);
@@ -111,7 +114,7 @@ export function UsersScreen(): ReactNode {
                 <td>
                   <strong>{u.name}</strong>
                   {u.id === session?.userId && (
-                    <span className="xs muted"> ({t('app.yes') === 'نعم' ? 'أنت' : 'vous'})</span>
+                    <span className="xs muted"> ({t('users.you')})</span>
                   )}
                 </td>
                 <td style={{ minWidth: 160 }}>
@@ -130,23 +133,22 @@ export function UsersScreen(): ReactNode {
                     <Button size="sm" onClick={() => setPinTarget(u)}>
                       {t('users.changePin')}
                     </Button>
-                    <Button
-                      size="sm"
-                      variant={u.active ? 'danger' : 'ghost'}
-                      onClick={() => void toggleActive(u)}
-                    >
-                      {u.active ? t('users.deactivate') : t('users.activate')}
-                    </Button>
-                    <Button
+                    {u.id !== session?.userId && (
+                      <Button size="sm" variant="ghost" onClick={() => (u.active ? setStopping(u) : void toggleActive(u))}>
+                        {u.active ? t('users.deactivate') : t('users.activate')}
+                      </Button>
+                    )}
+                    {locked.has(u.id) && <Button
                       size="sm"
                       variant="ghost"
                       onClick={async () => {
                         const result = await tryCall('auth:unlock', { userId: u.id });
                         toast(result.ok ? 'ok' : 'error', t(result.ok ? 'app.saved' : result.error.messageKey));
+                        reload();
                       }}
                     >
                       {t('users.unlock')}
-                    </Button>
+                    </Button>}
                   </div>
                 </td>
               </tr>
@@ -164,7 +166,7 @@ export function UsersScreen(): ReactNode {
               </Badge>
               <span className="small muted grow">{t(`users.roleHint.${r}`)}</span>
               <span className="xs faint nowrap">
-                max {DEFAULT_ROLE_LIMITS[r].maxDiscountBp / 100}%
+                {t('users.maxDiscount', { percent: DEFAULT_ROLE_LIMITS[r].maxDiscountBp / 100 })}
               </span>
             </div>
           ))}
@@ -179,6 +181,10 @@ export function UsersScreen(): ReactNode {
             reload();
           }}
         />
+      )}
+
+      {stopping !== null && (
+        <ConfirmModal title={t('users.deactivate')} message={t('users.stopConfirm', { name: stopping.name })} confirmLabel={t('users.deactivate')} danger onConfirm={() => { void toggleActive(stopping); setStopping(null); }} onClose={() => setStopping(null)} />
       )}
 
       {pinTarget !== null && (

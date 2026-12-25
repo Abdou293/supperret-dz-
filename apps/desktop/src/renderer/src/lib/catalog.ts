@@ -65,7 +65,8 @@ export function isoToInput(iso: string | null | undefined): string {
 }
 
 /**
- * Reads a date typed as DD/MM/YYYY (or YYYY-MM-DD) into ISO.
+ * Reads a date typed as DD/MM/YYYY (or YYYY-MM-DD, DD/MM/YY) into ISO.
+ * Many packages only print month and year: MM/YYYY means the last day of that month.
  * `''` means "no date" and returns `null`; garbage returns `undefined`.
  */
 export function inputToIso(text: string): string | null | undefined {
@@ -74,7 +75,18 @@ export function inputToIso(text: string): string | null | undefined {
   let y: number, m: number, d: number;
   const dmy = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(cleaned);
   const ymd = /^(\d{4})\/(\d{1,2})\/(\d{1,2})$/.exec(cleaned);
-  if (dmy !== null) {
+  const dmyShort = /^(\d{1,2})\/(\d{1,2})\/(\d{2})$/.exec(cleaned);
+  const my = /^(\d{1,2})\/(\d{4})$/.exec(cleaned);
+  if (my !== null) {
+    m = Number(my[1]);
+    y = Number(my[2]);
+    if (m < 1 || m > 12) return undefined;
+    d = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  } else if (dmyShort !== null) {
+    d = Number(dmyShort[1]);
+    m = Number(dmyShort[2]);
+    y = 2000 + Number(dmyShort[3]);
+  } else if (dmy !== null) {
     d = Number(dmy[1]);
     m = Number(dmy[2]);
     y = Number(dmy[3]);

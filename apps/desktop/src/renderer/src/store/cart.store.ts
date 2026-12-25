@@ -34,10 +34,12 @@ export interface CartState {
   lines: CartLine[];
   discount: DocDiscount;
   customer: CustomerSummary | null;
+  /** The line touched last: highlighted, and what the +, − and Delete keys act on. */
+  lastKey: string | null;
   /** Fresh for every sale attempt; reused on retry so a double click never sells twice. */
   requestId: string;
   addProduct: (p: ProductListItem, opts: { qty: number; barcode: string | null; unitPrice: number | null; expired: boolean }) => void;
-  addFromLookup: (r: PosLookup) => 'added' | 'needs_qty' | 'none';
+  addFromLookup: (r: PosLookup, times?: number) => 'added' | 'needs_qty' | 'none';
   setQty: (key: string, qty: number) => void;
   setPrice: (key: string, price: number) => void;
   setLineDiscount: (key: string, d: { bp: number; centimes: number }) => void;
@@ -56,6 +58,7 @@ export const useCart = create<CartState>((set, get) => ({
   lines: [],
   discount: { bp: 0, centimes: 0 },
   customer: null,
+  lastKey: null,
   requestId: uuidv7(),
 
   addProduct: (p, opts) =>
@@ -66,7 +69,7 @@ export const useCart = create<CartState>((set, get) => ({
         (l) => l.productId === p.id && l.unitPriceCentimes === price && l.discountBp === 0 && l.discountCentimes === 0 && l.expired === opts.expired && !fractional,
       );
       if (same !== undefined) {
-        return { lines: s.lines.map((l) => (l === same ? { ...l, qtyThousandths: l.qtyThousandths + opts.qty } : l)), requestId: uuidv7() };
+        return { lines: s.lines.map((l) => (l === same ? { ...l, qtyThousandths: l.qtyThousandths + opts.qty } : l)), lastKey: same.key, requestId: uuidv7() };
       }
       const line: CartLine = {
         key: newKey(),
@@ -84,29 +87,29 @@ export const useCart = create<CartState>((set, get) => ({
         fromLabel: opts.unitPrice !== null,
         expired: opts.expired,
       };
-      return { lines: [...s.lines, line], requestId: uuidv7() };
+      return { lines: [...s.lines, line], lastKey: line.key, requestId: uuidv7() };
     }),
 
-  addFromLookup: (r) => {
+  addFromLookup: (r, times = 1) => {
     if (r.kind === 'none') return 'none';
     if (r.qtyThousandths === null) return 'needs_qty';
-    get().addProduct(r.product, { qty: r.qtyThousandths, barcode: r.barcode, unitPrice: r.unitPriceCentimes, expired: r.expiry?.expired ?? false });
+    get().addProduct(r.product, { qty: r.unitPriceCentimes === null ? r.qtyThousandths * times : r.qtyThousandths, barcode: r.barcode, unitPrice: r.unitPriceCentimes, expired: r.expiry?.expired ?? false });
     return 'added';
   },
 
-  setQty: (key, qty) => set((s) => ({ lines: s.lines.map((l) => (l.key === key ? { ...l, qtyThousandths: qty } : l)), requestId: uuidv7() })),
+  setQty: (key, qty) => set((s) => ({ lines: s.lines.map((l) => (l.key === key ? { ...l, qtyThousandths: qty } : l)), lastKey: key, requestId: uuidv7() })),
   setPrice: (key, price) => set((s) => ({ lines: s.lines.map((l) => (l.key === key ? { ...l, unitPriceCentimes: price, fromLabel: false } : l)), requestId: uuidv7() })),
   setLineDiscount: (key, d) => set((s) => ({ lines: s.lines.map((l) => (l.key === key ? { ...l, discountBp: d.bp, discountCentimes: d.centimes } : l)), requestId: uuidv7() })),
-  remove: (key) => set((s) => ({ lines: s.lines.filter((l) => l.key !== key), requestId: uuidv7() })),
+  remove: (key) => set((s) => ({ lines: s.lines.filter((l) => l.key !== key), lastKey: null, requestId: uuidv7() })),
   setDiscount: (discount) => set({ discount, requestId: uuidv7() }),
   setCustomer: (customer) => set({ customer }),
-  clear: () => set({ lines: [], discount: { bp: 0, centimes: 0 }, customer: null, requestId: uuidv7() }),
+  clear: () => set({ lines: [], discount: { bp: 0, centimes: 0 }, customer: null, lastKey: null, requestId: uuidv7() }),
 
   snapshot: () => JSON.stringify({ lines: get().lines, discount: get().discount, customer: get().customer }),
   restore: (snapshot) => {
     try {
       const parsed = JSON.parse(snapshot) as Partial<Pick<CartState, 'lines' | 'discount' | 'customer'>>;
-      set({ lines: parsed.lines ?? [], discount: parsed.discount ?? { bp: 0, centimes: 0 }, customer: parsed.customer ?? null, requestId: uuidv7() });
+      set({ lines: parsed.lines ?? [], discount: parsed.discount ?? { bp: 0, centimes: 0 }, customer: parsed.customer ?? null, lastKey: null, requestId: uuidv7() });
     } catch {
       /* a corrupt snapshot leaves the cart as it was */
     }

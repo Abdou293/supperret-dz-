@@ -292,10 +292,15 @@ export function receiveStock(ctx: AppContext, input: ReceiveOptions, actor: Acto
       entityTable: 'products',
       entityId: input.productId,
       reason: input.reason ?? null,
-      metadata: { type, qtyThousandths: input.qtyThousandths, unitCostCentimes: cost ?? null, batchCode, expiryDate: expiry, balance: result.balanceThousandths },
+      metadata: { product: productName(ctx, input.productId), type, qtyThousandths: input.qtyThousandths, unitCostCentimes: cost ?? null, batchCode, expiryDate: expiry, balance: result.balanceThousandths },
     });
     return result;
   });
+}
+
+/** The name written in the audit log: an entry that only holds an id tells the owner nothing. */
+function productName(ctx: AppContext, productId: string): string | null {
+  return ctx.db.prepare<[string], { name_ar: string }>('SELECT name_ar FROM products WHERE id = ?').get(productId)?.name_ar ?? null;
 }
 
 /**
@@ -336,7 +341,7 @@ export function adjustStock(ctx: AppContext, input: AdjustStockInput, actor: Act
       entityTable: 'products',
       entityId: input.productId,
       reason: input.reason,
-      metadata: { before, after: result.balanceThousandths, delta, note },
+      metadata: { product: productName(ctx, input.productId), before, after: result.balanceThousandths, delta, note },
     });
     return { ...result, deltaThousandths: delta };
   });
@@ -369,7 +374,7 @@ export function recordWaste(ctx: AppContext, input: WasteInput, actor: Actor): M
       entityTable: 'products',
       entityId: input.productId,
       reason: input.reason,
-      metadata: { qtyThousandths: input.qtyThousandths, valueCentimes: cost ?? 0, note, balance: result.balanceThousandths },
+      metadata: { product: productName(ctx, input.productId), qtyThousandths: input.qtyThousandths, valueCentimes: cost ?? 0, note, balance: result.balanceThousandths },
     });
     return result;
   });

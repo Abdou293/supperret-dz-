@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles/global.css';
 import { setupI18n } from './i18n/index.js';
+import { ErrorBoundary } from './components/ErrorBoundary.jsx';
 import { App } from './App.jsx';
 
 /**
@@ -18,7 +19,9 @@ async function start(): Promise<void> {
 
   createRoot(container).render(
     <StrictMode>
-      <App />
+      <ErrorBoundary>
+        <App />
+      </ErrorBoundary>
     </StrictMode>,
   );
 }

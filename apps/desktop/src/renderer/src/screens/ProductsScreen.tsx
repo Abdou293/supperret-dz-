@@ -5,7 +5,7 @@ import type { Category, ProductFilter, ProductListItem, ProductPage, ProductSort
 import { tryCall } from '../lib/api.js';
 import { displayName } from '../lib/catalog.js';
 import { formatInteger, formatMoney, formatQty } from '../lib/format.js';
-import { useAppStore, useFormatContext, usePermission } from '../store/app.store.js';
+import { initialFocus, useAppStore, useFormatContext, usePermission } from '../store/app.store.js';
 import { ActionMenu, Badge, Banner, Button, ConfirmModal, Select, Spinner } from '../components/ui.jsx';
 import { ProductEditor } from './ProductEditor.jsx';
 import { CategoriesModal } from './CategoriesModal.jsx';
@@ -53,11 +53,12 @@ export function ProductsScreen(): ReactNode {
   const [error, setError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
 
-  const [editing, setEditing] = useState<string | null | undefined>(undefined); // undefined = closed, null = new
+  const [editing, setEditing] = useState<string | null | undefined>(() => (canCreate && initialFocus() === 'new' ? null : undefined)); // undefined = closed, null = new
+  const [newBarcode, setNewBarcode] = useState('');
   const [cardFor, setCardFor] = useState<string | null>(null);
   const [stockOp, setStockOp] = useState<{ op: StockOp; product: ProductListItem } | null>(null);
   const [showCategories, setShowCategories] = useState(false);
-  const [showImport, setShowImport] = useState(false);
+  const [showImport, setShowImport] = useState(() => canImport && initialFocus() === 'import');
   const [deleting, setDeleting] = useState<ProductListItem | null>(null);
   const [labelFor, setLabelFor] = useState<ProductListItem | null>(null);
 
@@ -145,20 +146,29 @@ export function ProductsScreen(): ReactNode {
   const total = page?.total ?? 0;
   const from = total === 0 ? 0 : offset + 1;
   const to = Math.min(offset + PAGE_SIZE, total);
+  /** A barcode was scanned into the search box and nothing has it: offer to create it. */
+  const unknownCode = /^\d{6,}$/.test(debounced.trim()) && total === 0 ? debounced.trim() : '';
+  const sortHeader = (key: ProductSort, label: string, numeric = false): ReactNode => (
+    <th className={numeric ? 'num' : undefined} aria-sort={sort === key ? 'ascending' : undefined}>
+      <button type="button" className="th-sort" data-on={sort === key} onClick={() => { setSort(key); setOffset(0); }}>
+        {label} <span aria-hidden="true">{sort === key ? '▾' : '↕'}</span>
+      </button>
+    </th>
+  );
   const filtered = debounced !== '' || categoryId !== 'all' || stock !== 'all' || status !== 'active';
 
   return (
-    <div className="stack">
+    <div className="stack screen-fill">
       <div className="row-between wrap">
         <div>
           <h1>{t('products.title')}</h1>
           <p className="muted small">{t('products.count', { count: total })}</p>
         </div>
         <div className="row wrap">
-          <Button onClick={() => setShowCategories(true)}>{t('products.categories')}</Button>
-          {canImport && <Button onClick={() => setShowImport(true)}>{t('products.import')}</Button>}
+          <Button variant="ghost" onClick={() => setShowCategories(true)}>{t('products.categories')}</Button>
+          {canImport && <Button variant="ghost" onClick={() => setShowImport(true)}>{t('products.import')}</Button>}
           {canCreate && (
-            <Button variant="primary" onClick={() => setEditing(null)}>
+            <Button variant="primary" onClick={() => { setNewBarcode(''); setEditing(null); }}>
               + {t('products.add')}
             </Button>
           )}
@@ -188,10 +198,11 @@ export function ProductsScreen(): ReactNode {
             ...categories.map((c) => ({ value: c.id, label: language === 'fr' && c.nameFr !== null ? c.nameFr : c.nameAr })),
           ]}
         />
-        <Select<StockFilter>
-          value={stock}
+        <Select<StockFilter | 'inactive'>
+          value={status === 'inactive' ? 'inactive' : stock}
           onChange={(v) => {
-            setStock(v);
+            setStatus(v === 'inactive' ? 'inactive' : 'active');
+            setStock(v === 'inactive' ? 'all' : v);
             setOffset(0);
           }}
           options={[
@@ -200,32 +211,7 @@ export function ProductsScreen(): ReactNode {
             { value: 'low', label: t('products.stockLow') },
             { value: 'out', label: t('products.stockOut') },
             { value: 'negative', label: t('products.stockNegative') },
-          ]}
-        />
-        <Select<StatusFilter>
-          value={status}
-          onChange={(v) => {
-            setStatus(v);
-            setOffset(0);
-          }}
-          options={[
-            { value: 'active', label: t('products.statusActive') },
             { value: 'inactive', label: t('products.statusInactive') },
-            { value: 'all', label: t('products.statusAll') },
-          ]}
-        />
-        <Select<ProductSort>
-          value={sort}
-          onChange={(v) => {
-            setSort(v);
-            setOffset(0);
-          }}
-          options={[
-            { value: 'name', label: t('products.sortName') },
-            { value: 'price', label: t('products.sortPrice') },
-            { value: 'stock', label: t('products.sortStock') },
-            { value: 'category', label: t('products.sortCategory') },
-            { value: 'updated', label: t('products.sortUpdated') },
           ]}
         />
       </div>
@@ -237,9 +223,16 @@ export function ProductsScreen(): ReactNode {
       ) : items.length === 0 ? (
         <div className="card center" style={{ padding: 'var(--s-10)' }}>
           <p className="muted">{filtered ? t('products.emptySearch') : t('products.empty')}</p>
+          {unknownCode !== '' && canCreate && (
+            <div style={{ marginBlockStart: 'var(--s-4)' }}>
+              <Button variant="primary" onClick={() => { setNewBarcode(unknownCode); setEditing(null); }}>
+                + {t('products.addWithBarcode', { code: unknownCode })}
+              </Button>
+            </div>
+          )}
           {!filtered && canCreate && (
             <div className="row" style={{ justifyContent: 'center', marginBlockStart: 'var(--s-4)' }}>
-              <Button variant="primary" onClick={() => setEditing(null)}>
+              <Button variant="primary" onClick={() => { setNewBarcode(''); setEditing(null); }}>
                 + {t('products.add')}
               </Button>
               {canImport && <Button onClick={() => setShowImport(true)}>{t('products.import')}</Button>}
@@ -251,12 +244,12 @@ export function ProductsScreen(): ReactNode {
           <table className="table">
             <thead>
               <tr>
-                <th>{t('products.colName')}</th>
+                {sortHeader('name', t('products.colName'))}
                 <th>{t('products.colBarcode')}</th>
-                <th>{t('products.colCategory')}</th>
-                <th className="num">{t('products.colPrice')}</th>
+                {sortHeader('category', t('products.colCategory'))}
+                {sortHeader('price', t('products.colPrice'), true)}
                 {canViewCost && <th className="num">{t('products.colCost')}</th>}
-                <th className="num">{t('products.colStock')}</th>
+                {sortHeader('stock', t('products.colStock'), true)}
                 <th />
               </tr>
             </thead>
@@ -266,7 +259,11 @@ export function ProductsScreen(): ReactNode {
                 return (
                   <tr key={p.id} style={p.active ? undefined : { opacity: 0.6 }}>
                     <td>
-                      <strong>{displayName(p, language)}</strong>
+                      {canEdit ? (
+                        <button type="button" className="name-btn" onClick={() => setEditing(p.id)}>{displayName(p, language)}</button>
+                      ) : (
+                        <strong>{displayName(p, language)}</strong>
+                      )}
                       {!p.active && (
                         <>
                           {' '}
@@ -285,28 +282,28 @@ export function ProductsScreen(): ReactNode {
                     {canViewCost && <td className="num muted">{p.costCentimes === null ? '—' : formatMoney(p.costCentimes, fmt)}</td>}
                     <td className="num">
                       {p.trackStock ? (
-                        <span className={p.stockThousandths < 0 ? 'neg' : low ? 'neg' : undefined}>
-                          {formatQty(p.stockThousandths, p.unit, fmt)}
-                        </span>
+                        p.stockThousandths <= 0 ? (
+                          <Badge tone="danger">{formatQty(p.stockThousandths, p.unit, fmt)}</Badge>
+                        ) : low ? (
+                          <Badge tone="warn">{formatQty(p.stockThousandths, p.unit, fmt)}</Badge>
+                        ) : (
+                          formatQty(p.stockThousandths, p.unit, fmt)
+                        )
                       ) : (
                         <span className="muted">—</span>
                       )}
                     </td>
                     <td>
-                      <div className="row">
+                      <div className="row" style={{ justifyContent: 'flex-end' }}>
                         {canEdit && (
                           <Button size="sm" onClick={() => setEditing(p.id)}>
                             {t('app.edit')}
                           </Button>
                         )}
-                        {canStockView && p.trackStock && (
-                          <Button size="sm" variant="ghost" onClick={() => setCardFor(p.id)}>
-                            {t('products.stockCard')}
-                          </Button>
-                        )}
                         <ActionMenu
                           label={t('products.more')}
                           items={[
+                            ...(canStockView && p.trackStock ? [{ label: t('products.stockCard'), onSelect: () => setCardFor(p.id) }] : []),
                             ...(canReceive && p.trackStock ? [{ label: t('products.receive'), onSelect: () => setStockOp({ op: 'receive', product: p }) }] : []),
                             ...(canAdjust && p.trackStock ? [{ label: t('products.adjust'), onSelect: () => setStockOp({ op: 'adjust', product: p }) }] : []),
                             ...(canWaste && p.trackStock ? [{ label: t('products.waste'), onSelect: () => setStockOp({ op: 'waste', product: p }) }] : []),
@@ -346,6 +343,8 @@ export function ProductsScreen(): ReactNode {
       {editing !== undefined && (
         <ProductEditor
           productId={editing}
+          initialBarcode={newBarcode}
+          onSavedMore={reload}
           categories={categories}
           onClose={() => setEditing(undefined)}
           onSaved={() => {

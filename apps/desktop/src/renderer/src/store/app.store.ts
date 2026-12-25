@@ -59,6 +59,8 @@ interface AppState {
   userCount: number;
 
   route: Route;
+  /** What the target screen should open on (a tab, a filter, 'new'); read once when it mounts. */
+  routeFocus: string | null;
   toasts: Toast[];
 
   bootstrap: () => Promise<void>;
@@ -68,7 +70,7 @@ interface AppState {
   setStore: (store: StoreProfile) => void;
   setSettings: (settings: AppSettings) => void;
   setLanguage: (language: Language) => Promise<void>;
-  navigate: (route: Route) => void;
+  navigate: (route: Route, focus?: string) => void;
   logout: () => Promise<void>;
   toast: (tone: Toast['tone'], text: string) => void;
   dismissToast: (id: number) => void;
@@ -144,6 +146,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   session: null,
   userCount: 0,
   route: 'home',
+  routeFocus: null,
   toasts: [],
 
   bootstrap: async () => {
@@ -188,6 +191,11 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   setSession: (session) => {
+    // Someone who only sells (a cashier) starts at the till, not on a page of figures they may not see.
+    if (session !== null && get().session === null) {
+      const sellsOnly = session.permissions.includes('pos.sell') && !session.permissions.includes('report.sales');
+      set({ route: sellsOnly ? 'pos' : 'home', routeFocus: null });
+    }
     set({ session, route: session === null ? 'home' : get().route });
   },
 
@@ -216,7 +224,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 
-  navigate: (route) => set({ route }),
+  navigate: (route, focus) => set({ route, routeFocus: focus ?? null }),
 
   logout: async () => {
     await tryCall('auth:logout');
@@ -256,6 +264,11 @@ export function useFormatContext(): FormatContext {
   // The default label is Latin "DA"; an Arabic screen reads "دج". A label the owner typed is kept as is.
   const currencyLabel = language === 'ar' && label === 'DA' ? 'دج' : label;
   return { digits, currencyLabel };
+}
+
+/** What the caller of `navigate(route, focus)` asked this screen to open on. */
+export function initialFocus(): string | null {
+  return useAppStore.getState().routeFocus;
 }
 
 /** True when the logged-in user holds `permission`. */
